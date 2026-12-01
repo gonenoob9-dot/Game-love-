@@ -21,7 +21,7 @@ Env: PORT, MAX_PLAYERS_PER_ROOM (default 8), CORS_ORIGIN (only if the page is ho
 - Dropped connection -> the client reconnects automatically and tries to rejoin the same room code.
 
 ## Not synchronised yet (later phases)
-Passengers on a bought vehicle (only the driver of a bought vehicle is shared; the starting car and motorbike also carry a passenger), NPCs, a few small things.
+NPCs, a few small things.
 
 **Hugging (phase 3c):** stand within ~3 m of another player and press ឱប (H). They get a "ចង់ឱប" notice and press ឱបត្រឡប់ within 8 s; the server only relays an accept if a request exists, so nobody can be hugged without agreeing. Untested in a real browser.
 
@@ -64,3 +64,5 @@ When a player drives a vehicle they bought, their state carries `veh: 2` plus it
 
 ## Phase 3p: family vehicles
 A vehicle bought in a room (`vehBuy`: uid, kind, colour, model) is relayed to the others (`vehBought`) and kept by the server for late joiners (`vehList`, max 30). Every client adds it to its own fleet **and its own save** (deduplicated by uid), so it stays theirs after leaving the room. Driving a family vehicle sends its uid; others move their own copy (no ghost) and cannot enter it while it is being driven. Fuel is per player. Vehicles bought before this version, or while alone, are not shared retroactively. Untested in a real browser.
+
+**Passengers on bought/family vehicles (phase 3q):** a passenger sends `anim: 'ride'`, `veh: 2` and `rd` (the driver's socket id). Everybody finds the vehicle through its driver (their own driven vehicle, a ghost, or their copy of the family vehicle); one passenger per vehicle. Untested in a real browser.

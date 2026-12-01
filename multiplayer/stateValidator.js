@@ -16,7 +16,7 @@ const round = (v, d) => { const k = 10 ** d; return Math.round(v * k) / k; };
 /** @returns {{ok:true,state:object}|{ok:false,reason:string}} */
 function validateState(raw) {
   if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) return { ok: false, reason: 'not-an-object' };
-  const { x, y, z, yaw, anim, char, outfit, seat, hugAng, veh, vh, vv, vs, hold, eat, vk, vc, vm, vu } = raw;   // destructure only the whitelisted fields
+  const { x, y, z, yaw, anim, char, outfit, seat, hugAng, veh, vh, vv, vs, hold, eat, vk, vc, vm, vu, rd } = raw;   // destructure only the whitelisted fields
   if (!isNum(x) || !isNum(y) || !isNum(z) || !isNum(yaw)) return { ok: false, reason: 'bad-number' };
   if (x < WORLD.minX || x > WORLD.maxX || z < WORLD.minZ || z > WORLD.maxZ || y < WORLD.minY || y > WORLD.maxY) {
     return { ok: false, reason: 'out-of-bounds' };
@@ -41,7 +41,11 @@ function validateState(raw) {
     if (isNum(hugAng)) out.state.hugAng = round(Math.atan2(Math.sin(hugAng), Math.cos(hugAng)), 3);
   }
   if (anim === 'ride' && veh !== undefined && veh !== null) {   // passenger on vehicle `veh` (position comes from the driver)
-    if (!Number.isInteger(veh) || veh < 0 || veh >= VEHICLES) return { ok: false, reason: 'bad-vehicle' };
+    if (!Number.isInteger(veh) || veh < 0 || veh > VEHICLES) return { ok: false, reason: 'bad-vehicle' };
+    if (veh === VEHICLES) {   // passenger on a bought / family vehicle: identified by the driver's id
+      if (typeof rd !== 'string' || !RIDER_RE.test(rd)) return { ok: false, reason: 'bad-vehicle' };
+      out.state.rd = rd;
+    }
     out.state.veh = veh;
   }
   if (anim === 'drive' && veh !== undefined && veh !== null) {   // which of the two original vehicles (0 = car, 1 = bike) + its heading / speed / steering
@@ -155,6 +159,7 @@ function validateBaby(raw) {
 
 const BOUGHT_KINDS = Object.freeze(['car', 'bike']);
 const BOUGHT_MODELS = Object.freeze(['raptor', 'dream', 'bmw']);
+const RIDER_RE = /^[\w-]{1,40}$/;
 const UID_RE = /^[A-Za-z0-9]{6,24}$/;
 const VEHICLES = 2;     // synchronised vehicles: 0 = car, 1 = motorbike (the two every player owns)
 const MAX_SEATS = 500;   // seat ids are indexes into the game's seat list

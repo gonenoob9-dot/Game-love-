@@ -69,7 +69,7 @@ export class RemotePlayers {
     e.buf.clear();
   }
 
-  _unride(e) { if (e.rveh !== undefined && e.rveh >= 0) { try { if (this.bridge.unrideVehicle) this.bridge.unrideVehicle(e.id, e.rveh); } catch (err) { this.log.error('[remote] unride failed', err); } } e.rveh = -1; }
+  _unride(e) { if (e.rveh !== undefined && e.rveh >= 0) { try { if (this.bridge.unrideVehicle) this.bridge.unrideVehicle(e.id, e.rveh, e.rrd); } catch (err) { this.log.error('[remote] unride failed', err); } } e.rveh = -1; e.rrd = undefined; }
   _releaseVeh(e) { if (e.veh !== undefined && e.veh >= 0) { try { if (this.bridge.releaseVehicle) this.bridge.releaseVehicle(e.id, e.veh); } catch (err) { this.log.error('[remote] release failed', err); } } e.veh = -1; }
 
   getAvatar(id) { const e = this.remotes.get(id); return e && e.avatar ? e.avatar : null; }
@@ -126,10 +126,10 @@ export class RemotePlayers {
         if (r === false) this._releaseVeh(e); else { e.veh = wantVeh; if (r && r.seat) { vehSeat = r.seat; hide = false; } }
       }
       const wantRide = s.anim === 'ride' && Number.isInteger(s.veh) && this.bridge.rideVehicle ? s.veh : -1;
-      if (e.rveh !== wantRide) this._unride(e);
+      if (e.rveh !== wantRide || (wantRide === 2 && e.rrd !== s.rd)) this._unride(e);
       if (wantRide >= 0) {   // passenger: bike riders are drawn behind the driver, car passengers are hidden inside
-        const r = this.bridge.rideVehicle(e.id, wantRide);
-        if (r === false) this._unride(e); else { e.rveh = wantRide; hide = true; if (r && r.seat) { vehSeat = r.seat; hide = false; } }
+        const r = this.bridge.rideVehicle(e.id, wantRide, s.rd, this.selfId);
+        if (r === false) this._unride(e); else { e.rveh = wantRide; e.rrd = s.rd; hide = true; if (r && r.seat) { vehSeat = r.seat; hide = false; } }
       }
       const holdKey = s.eat ? 'spoon' : (typeof s.hold === 'string' ? s.hold : null);   // a bowl / can in the hands, or the spoon while eating
       if (!holdKey && e.holdClear > 0 && e.avatar.setHold) { e.holdClear--; try { e.avatar.setHold(null); } catch (err) { /* ignore */ } }   // belt and braces: keep clearing the hands for a few frames after putting something down
