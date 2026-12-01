@@ -92,7 +92,7 @@ class RoomManager {
     }
     const code = this._generateCode();
     const player = { id: playerId, name: RoomManager.sanitizeName(name, playerId), joinedAt: Date.now(), state: null };
-    const room = { code, hostId: playerId, createdAt: Date.now(), players: new Map([[playerId, player]]), dirty: new Set(), doors: new Set(), dog: null, baby: null, needs: { h: 0, p: 0 } };
+    const room = { code, hostId: playerId, createdAt: Date.now(), players: new Map([[playerId, player]]), dirty: new Set(), doors: new Set(), dog: null, baby: null, needs: { h: 0, p: 0 }, items: { bottle: null, bear: null } };
     this.rooms.set(code, room);
     this.playerRoom.set(playerId, code);
     return { room: this._snapshot(room), player: { id: player.id, name: player.name } };
@@ -126,6 +126,8 @@ class RoomManager {
     const room = this.rooms.get(code);
     if (!room) return null;
     const player = room.players.get(playerId);
+    const itemsReset = [];   // things the leaving player was carrying go back home
+    for (const k of Object.keys(room.items)) if (room.items[k] === playerId) { room.items[k] = null; itemsReset.push(k); }
     let babyReset = null;   // the leaving player was carrying the baby: it goes back to the last bed
     if (room.baby && room.baby.by === playerId) { room.baby = { st: 'bed', bed: room.baby.bed, by: null }; babyReset = room.baby; }
     room.players.delete(playerId);
@@ -133,7 +135,7 @@ class RoomManager {
     if (room.players.size === 0) {
       this.rooms.delete(code); // empty rooms never linger
       this.dirtyRooms.delete(code);
-      return { code, player: { id: playerId, name: player ? player.name : '' }, roomDeleted: true, newHostId: null, room: null, babyReset: null };
+      return { code, player: { id: playerId, name: player ? player.name : '' }, roomDeleted: true, newHostId: null, room: null, babyReset: null, itemsReset: [] };
     }
     let newHostId = null;
     if (room.hostId === playerId) {
@@ -141,7 +143,7 @@ class RoomManager {
       room.hostId = room.players.keys().next().value;
       newHostId = room.hostId;
     }
-    return { code, player: { id: playerId, name: player ? player.name : '' }, roomDeleted: false, newHostId, room: this._snapshot(room), babyReset };
+    return { code, player: { id: playerId, name: player ? player.name : '' }, roomDeleted: false, newHostId, room: this._snapshot(room), babyReset, itemsReset };
   }
 
   /* ---------- Phase 2: movement state ---------- */
@@ -209,6 +211,23 @@ class RoomManager {
     room.needs[k] = v;
     return code;
   }
+  /** Pick up / put back the bottle or the bear. @returns {{ok:boolean, code:string|null, by:string|null}} `by` = who really holds it now */
+  itemAction(playerId, item, act) {
+    const code = this.playerRoom.get(playerId);
+    const room = code && this.rooms.get(code);
+    if (!room) return { ok: false, code: null, by: null };
+    const cur = room.items[item];
+    if (act === 'pick') {
+      if (cur && cur !== playerId) return { ok: false, code, by: cur };
+      room.items[item] = playerId;
+    } else {
+      if (cur && cur !== playerId) return { ok: false, code, by: cur };   // it is in somebody else's hands
+      if (!cur) return { ok: false, code, by: null, noop: true };
+      room.items[item] = null;
+    }
+    return { ok: true, code, by: room.items[item] };
+  }
+  getItems(code) { const room = this.rooms.get(code); return room ? { ...room.items } : null; }
   getNeeds(code) { const room = this.rooms.get(code); return room ? { ...room.needs } : null; }
   getBaby(code) { const room = this.rooms.get(code); return room ? room.baby : null; }
   getDog(code) { const room = this.rooms.get(code); return room ? room.dog : null; }

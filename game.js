@@ -2229,6 +2229,8 @@ function placeBaby(s) {
   refreshHeld();
 }
 const babyBeds = () => [...cribs, ...spots.filter(s => s.type === 'sleep')];   // same order on every client -> bed ids
+const itemNet = { bottle: { holder: null, av: null }, bear: { holder: null, av: null } };   // multiplayer: who else carries them
+function itemNetDrop(k) { const n = itemNet[k]; if (n.av && n.av.setHold) n.av.setHold(null); n.holder = null; n.av = null; }
 const babyNet = { holder: null, clone: null, carrier: null };   // multiplayer: somebody else is carrying the baby
 function babyDropRemote() {
   if (babyNet.clone && babyNet.clone.group.parent) babyNet.clone.group.parent.remove(babyNet.clone.group);
@@ -2321,7 +2323,7 @@ function startFeed() {
 }
 function endFeed(ok) {
   if (!feed) return; feed.hs.forEach(([h]) => h.removeFromParent()); feed = null;
-  if (ok) { baby.hungry = false; baby.nextH = 80 + Math.random() * 120; if (window.VillaGame && window.VillaGame.needChanged) window.VillaGame.needChanged('h', false); bottle.state = 'home'; bottle.model.visible = true; toast('😊 កូនឆ្អែតហើយ! ដបត្រឡប់ទៅផ្ទះបាយវិញ'); }
+  if (ok) { baby.hungry = false; baby.nextH = 80 + Math.random() * 120; if (window.VillaGame && window.VillaGame.needChanged) window.VillaGame.needChanged('h', false); bottle.state = 'home'; bottle.model.visible = true; if (window.VillaGame && window.VillaGame.itemChanged) window.VillaGame.itemChanged('bottle', 'home'); toast('😊 កូនឆ្អែតហើយ! ដបត្រឡប់ទៅផ្ទះបាយវិញ'); }
   else { bottle.state = 'held'; toast('🍼 ឈប់បៅ'); }
   refreshHeld();
 }
@@ -2329,10 +2331,10 @@ function bottleAction() {
   if (!babyOk()) return false;
   if (bottle.state === 'held') {
     if (babyReach()) { if (!baby.hungry) { toast('👶 កូនមិនទាន់ឃ្លានទេ 😴'); return true; } startFeed(); return true; }
-    if (nearHome()) { bottle.state = 'home'; bottle.model.visible = true; refreshHeld(); toast('🍼 ដាក់ដបវិញហើយ'); return true; }
+    if (nearHome()) { bottle.state = 'home'; bottle.model.visible = true; if (window.VillaGame && window.VillaGame.itemChanged) window.VillaGame.itemChanged('bottle', 'home'); refreshHeld(); toast('🍼 ដាក់ដបវិញហើយ'); return true; }
     return false;
   }
-  if (bottle.state === 'home' && nearHome() && handsFree()) { bottle.state = 'held'; bottle.model.visible = false; refreshHeld(); toast('🍼 យកដបទឹកដោះគោហើយ ' + (baby.hungry ? '— ទៅឲ្យកូនបៅ!' : '')); return true; }
+  if (bottle.state === 'home' && nearHome() && handsFree()) { bottle.state = 'held'; bottle.model.visible = false; if (window.VillaGame && window.VillaGame.itemChanged) window.VillaGame.itemChanged('bottle', 'pick'); refreshHeld(); toast('🍼 យកដបទឹកដោះគោហើយ ' + (baby.hungry ? '— ទៅឲ្យកូនបៅ!' : '')); return true; }
   return false;
 }
 function startPlay() {
@@ -2342,7 +2344,7 @@ function startPlay() {
 }
 function endPlay(ok) {
   if (!play) return; play.bs.forEach(b => b.removeFromParent()); play = null;
-  if (ok) { baby.wantP = false; baby.nextP = 60 + Math.random() * 120; if (window.VillaGame && window.VillaGame.needChanged) window.VillaGame.needChanged('p', false); bear.state = 'home'; bear.model.visible = true; toast('😄 កូនសប្បាយហើយ! តុក្កតាត្រឡប់ទៅលើតុវិញ'); }
+  if (ok) { baby.wantP = false; baby.nextP = 60 + Math.random() * 120; if (window.VillaGame && window.VillaGame.needChanged) window.VillaGame.needChanged('p', false); bear.state = 'home'; bear.model.visible = true; if (window.VillaGame && window.VillaGame.itemChanged) window.VillaGame.itemChanged('bear', 'home'); toast('😄 កូនសប្បាយហើយ! តុក្កតាត្រឡប់ទៅលើតុវិញ'); }
   else { bear.state = 'held'; toast('🧸 ឈប់លេង'); }
   refreshHeld();
 }
@@ -2354,10 +2356,10 @@ function bearAction() {
       if (!baby.wantP) { toast('👶 កូនមិនទាន់ចង់លេងទេ 😴'); return true; }
       startPlay(); return true;
     }
-    if (nearBear()) { bear.state = 'home'; bear.model.visible = true; refreshHeld(); toast('🧸 ដាក់តុក្កតាវិញហើយ'); return true; }
+    if (nearBear()) { bear.state = 'home'; bear.model.visible = true; if (window.VillaGame && window.VillaGame.itemChanged) window.VillaGame.itemChanged('bear', 'home'); refreshHeld(); toast('🧸 ដាក់តុក្កតាវិញហើយ'); return true; }
     return false;
   }
-  if (bear.state === 'home' && nearBear() && handsFree() && bottle.state !== 'held') { bear.state = 'held'; bear.model.visible = false; refreshHeld(); toast('🧸 យកតុក្កតាហើយ ' + (baby.wantP ? '— ទៅឲ្យកូនលេង!' : '')); return true; }
+  if (bear.state === 'home' && nearBear() && handsFree() && bottle.state !== 'held') { bear.state = 'held'; bear.model.visible = false; if (window.VillaGame && window.VillaGame.itemChanged) window.VillaGame.itemChanged('bear', 'pick'); refreshHeld(); toast('🧸 យកតុក្កតាហើយ ' + (baby.wantP ? '— ទៅឲ្យកូនលេង!' : '')); return true; }
   return false;
 }
 const bearBtn = document.createElement('button'); bearBtn.id = 'bearBtn'; document.body.appendChild(bearBtn);
@@ -2711,7 +2713,27 @@ function loop() {
 window.VillaGame = {
   frame: null,   // set by multiplayer/remoteSync.js; called once per rendered frame with dt
   doorChanged: null,   // set by multiplayer/remoteSync.js; called when THIS player opens/closes a door
-  babyChanged: null, needChanged: null,
+  babyChanged: null, needChanged: null, itemChanged: null,
+  setItemState(d, selfId) {   // the room's word about the bottle / bear: carried by somebody else, or back home
+    if (!d) { for (const k of ['bottle', 'bear']) itemNetDrop(k); return; }
+    const o = d.item === 'bottle' ? bottle : d.item === 'bear' ? bear : null; if (!o) return;
+    if (d.by && d.by !== selfId) {
+      if (o.state === 'held' || o.state === 'feeding' || o.state === 'playing') { if (feed && d.item === 'bottle') endFeed(false); if (play && d.item === 'bear') endPlay(false); }
+      o.state = 'remote'; o.model.visible = false; itemNet[d.item].holder = d.by; refreshHeld();
+    } else if (!d.by) {
+      itemNetDrop(d.item);
+      if (o.state === 'remote') { o.state = 'home'; o.model.visible = true; }
+    }
+  },
+  tickItems() {   // keep the bottle / bear in the carrier's hand (their avatar may appear or be replaced at any time)
+    if (!this.getRemoteAvatar) return;
+    for (const k of ['bottle', 'bear']) {
+      const n = itemNet[k]; if (!n.holder) continue;
+      const av = this.getRemoteAvatar(n.holder);
+      if (av !== n.av) { if (n.av && n.av.setHold) n.av.setHold(null); n.av = av; if (av && av.setHold) av.setHold(k === 'bottle' ? makeBottle() : makeBear()); }
+    }
+  },
+  getHeldItems: () => [bottle.state !== 'home' && bottle.state !== 'remote' ? 'bottle' : null, bear.state !== 'home' && bear.state !== 'remote' ? 'bear' : null].filter(Boolean),
   getNeeds: () => ({ h: baby.hungry, p: baby.wantP }),
   setBabyNeed(k, on, silent) {   // the room's word: the baby got hungry / wants to play, or somebody satisfied it
     if (k === 'h') {

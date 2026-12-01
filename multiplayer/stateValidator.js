@@ -67,6 +67,14 @@ function validateNeed(raw) {
   return { ok: true, k: raw.k, on: raw.on };
 }
 
+const ITEMS = Object.freeze(['bottle', 'bear']);   // single shared objects somebody can carry
+/** Item actions: { item: 'bottle'|'bear', act: 'pick'|'home' }. */
+function validateItem(raw) {
+  if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) return { ok: false, reason: 'not-an-object' };
+  if (!ITEMS.includes(raw.item) || (raw.act !== 'pick' && raw.act !== 'home')) return { ok: false, reason: 'bad-item' };
+  return { ok: true, item: raw.item, act: raw.act };
+}
+
 const MAX_BEDS = 100;   // bed ids are indexes into the game's cribs + beds list
 /** Baby actions: { act: 'pick' } or { act: 'place', bed: index }. */
 function validateBaby(raw) {
@@ -89,4 +97,4 @@ function validateDoor(raw) {
   return { ok: true, door: { i, open } };
 }
 
-module.exports = { validateState, validateDog, validateBaby, validateNeed, validateDoor, MAX_DOORS, MAX_SEATS, WORLD, ANIMS, CHARS, MAX_SPEED, MAX_OUTFIT };
+module.exports = { validateState, validateDog, validateBaby, validateNeed, validateItem, validateDoor, MAX_DOORS, MAX_SEATS, WORLD, ANIMS, CHARS, MAX_SPEED, MAX_OUTFIT };
