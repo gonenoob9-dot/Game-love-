@@ -39,7 +39,7 @@ server.on('error', err => {
   console.error(err.code === 'EADDRINUSE' ? `Port ${PORT} is already in use. Try: PORT=3001 npm start` : err);
   process.exit(1);
 });
-server.listen(PORT, () => {
+server.listen(PORT, '0.0.0.0', () => {   // explicit IPv4 on all interfaces: what hosting platforms (Render…) scan for
   console.log(`Villa Explorer server running on http://localhost:${PORT}  (max ${MAX_PLAYERS} players per room)`);
 });
 
