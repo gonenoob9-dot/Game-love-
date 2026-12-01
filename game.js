@@ -1460,11 +1460,12 @@ function hugStep(dt) { // player is frozen; the camera is left alone so the view
 
 /* ================= COFFEE SHOP (open the shop -> customer bots come in one at a time) ================= */
 // ---- saved progress (money + customers served), stored in the browser ----
-const walletNet = { on: false, personal: 0, known: null };   // multiplayer: while in a room the money shown is the room's shared wallet
+const walletNet = { on: false, personal: 0, known: null, entry: null };   // entry = the room total when we joined: what we gain is the difference   // multiplayer: while in a room the money shown is the room's shared wallet
 const SAVE_KEY = 'villaGame.save.v1', save = { money: 0, served: 0 };   // money in cents
 try { Object.assign(save, JSON.parse(localStorage.getItem(SAVE_KEY) || '{}')); } catch (e) { /* no saved data */ }
 const FUEL_KEY = 'villaGame.fuel.v1';   // fuel levels also live under their own key so nothing else can overwrite them
-const saveGame = () => { try { save.fuel = fleet.map(v => Math.round((v.fuel === undefined ? 1 : v.fuel) * 1000) / 1000); localStorage.setItem(SAVE_KEY, JSON.stringify(walletNet.on ? { ...save, money: walletNet.personal } : save)); localStorage.setItem(FUEL_KEY, JSON.stringify(save.fuel)); } catch (e) { /* storage unavailable */ } };
+const walletBanked = () => Math.max(0, Math.round(walletNet.personal + (walletNet.entry === null ? 0 : save.money - walletNet.entry)));   // our own money + what the room earned (or spent) since we joined
+const saveGame = () => { try { save.fuel = fleet.map(v => Math.round((v.fuel === undefined ? 1 : v.fuel) * 1000) / 1000); localStorage.setItem(SAVE_KEY, JSON.stringify(walletNet.on ? { ...save, money: walletBanked() } : save)); localStorage.setItem(FUEL_KEY, JSON.stringify(save.fuel)); } catch (e) { /* storage unavailable */ } };
 const fmt = c => '$' + (c / 100).toFixed(2);
 function updateMoney(pop) {
   $('moneyAmt').textContent = (walletNet.on ? '🤝 ' : '') + fmt(save.money);   // 🤝 = the room's shared wallet
@@ -2768,16 +2769,17 @@ window.VillaGame = {
     }
     for (const [id, e] of [...shopNet.custs]) if (!seen.has(id)) { if (e.av) disposeRemote(e.av); shopNet.custs.delete(id); }
   },
-  walletEnter() { walletNet.on = true; walletNet.personal = save.money; walletNet.known = null; updateMoney(false); toast('💰 កាបូបរួមក្នុងបន្ទប់'); },
-  walletTotal: () => { save.money = Math.round(save.money); walletNet.known = save.money; return save.money; },   // the host seeds the room wallet with its own money
+  walletEnter() { walletNet.on = true; walletNet.personal = save.money; walletNet.known = null; walletNet.entry = null; updateMoney(false); toast('💰 កាបូបរួមក្នុងបន្ទប់'); },
+  walletTotal: () => { save.money = Math.round(save.money); walletNet.known = walletNet.entry = save.money; return save.money; },   // the host seeds the room wallet with its own money
   walletDelta() { if (!walletNet.on || walletNet.known === null || save.money === walletNet.known) return 0; const d = Math.round(save.money - walletNet.known); if (!d) return 0; walletNet.known += d; return d; },   // whole cents only (the server rejects fractions)
   walletUnsent(d) { if (walletNet.known !== null) walletNet.known -= d; },   // the message could not be sent: try again next time
   setWallet(total) {   // the room's total: ours plus whatever we changed since our last message
     if (!walletNet.on) return;
+    if (walletNet.entry === null) walletNet.entry = total;   // the first total we hear is where we start counting our gains
     save.money = walletNet.known === null ? total : total + (save.money - walletNet.known);
     walletNet.known = total; updateMoney(false);
   },
-  walletLeave() { if (!walletNet.on) return; walletNet.on = false; save.money = walletNet.personal; walletNet.known = null; updateMoney(false); saveGame(); },
+  walletLeave() { if (!walletNet.on) return; const mine = walletBanked(); walletNet.on = false; save.money = mine; walletNet.known = walletNet.entry = null; updateMoney(false); saveGame(); if (mine !== walletNet.personal) toast('💰 លុយរបស់អ្នកក្រោយចាកចេញ៖ ' + fmt(mine)); },
   setItemState(d, selfId) {   // the room's word about the bottle / bear: carried by somebody else, or back home
     if (!d) { for (const k of ['bottle', 'bear']) itemNetDrop(k); return; }
     const o = d.item === 'bottle' ? bottle : d.item === 'bear' ? bear : null; if (!o) return;
