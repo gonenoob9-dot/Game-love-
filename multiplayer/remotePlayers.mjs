@@ -64,11 +64,12 @@ export class RemotePlayers {
 
   _destroy(e) {
     this._setSeat(e, -1);   // free the chair/bed this player was using
-    this._releaseVeh(e);
+    this._releaseVeh(e); this._unride(e);
     if (e.avatar) { try { this.bridge.disposeAvatar(e.avatar); } catch (err) { this.log.error('[remote] dispose failed', err); } e.avatar = null; }
     e.buf.clear();
   }
 
+  _unride(e) { if (e.rveh !== undefined && e.rveh >= 0) { try { if (this.bridge.unrideVehicle) this.bridge.unrideVehicle(e.id, e.rveh); } catch (err) { this.log.error('[remote] unride failed', err); } } e.rveh = -1; }
   _releaseVeh(e) { if (e.veh !== undefined && e.veh >= 0) { try { if (this.bridge.releaseVehicle) this.bridge.releaseVehicle(e.id, e.veh); } catch (err) { this.log.error('[remote] release failed', err); } } e.veh = -1; }
 
   /** Where a remote player currently is (as drawn), or null. */
@@ -78,7 +79,7 @@ export class RemotePlayers {
   nearest(x, y, z, maxD = 3.2, maxDy = 1.2) {
     let best = null, bd = maxD;
     for (const e of this.remotes.values()) {
-      if (!e.avatar || !e.last || e.anim === 'hug' || e.anim === 'drive') continue;
+      if (!e.avatar || !e.last || e.anim === 'hug' || e.anim === 'drive' || e.anim === 'ride') continue;
       const d = Math.hypot(e.last.x - x, e.last.z - z);
       if (d < bd && Math.abs(e.last.y - y) < maxDy) { best = { id: e.id, name: e.name, x: e.last.x, y: e.last.y, z: e.last.z }; bd = d; }
     }
@@ -109,7 +110,7 @@ export class RemotePlayers {
       }
       e.vx += (vx - e.vx) * k; e.vz += (vz - e.vz) * k;
       e.last = s; e.anim = s.anim;
-      const idle = s.anim === 'idle' || s.anim === 'sit' || s.anim === 'hug';
+      const idle = s.anim === 'idle' || s.anim === 'sit' || s.anim === 'hug' || s.anim === 'ride';
       e.hugT = s.anim === 'hug' ? e.hugT + dt : 0;
       const hugObj = s.anim === 'hug' ? { ang: Number.isFinite(s.hugAng) ? s.hugAng : s.yaw, e: Math.min(1, e.hugT / 0.6) } : null;   // arms wrap around the partner
       const wantSeat = s.anim === 'sit' && Number.isInteger(s.seat) && s.seat >= 0 ? s.seat : -1;
@@ -121,6 +122,12 @@ export class RemotePlayers {
       if (wantVeh >= 0) {   // the vehicle itself is moved by the game (cars hide the driver, bikes show the rider)
         const r = this.bridge.driveVehicle(e.id, wantVeh, { x: s.x, z: s.z, h: s.vh || 0, v: s.vv || 0, steer: s.vs || 0 });
         if (r === false) this._releaseVeh(e); else { e.veh = wantVeh; if (r && r.seat) { vehSeat = r.seat; hide = false; } }
+      }
+      const wantRide = s.anim === 'ride' && Number.isInteger(s.veh) && this.bridge.rideVehicle ? s.veh : -1;
+      if (e.rveh !== wantRide) this._unride(e);
+      if (wantRide >= 0) {   // passenger: bike riders are drawn behind the driver, car passengers are hidden inside
+        const r = this.bridge.rideVehicle(e.id, wantRide);
+        if (r === false) this._unride(e); else { e.rveh = wantRide; hide = true; if (r && r.seat) { vehSeat = r.seat; hide = false; } }
       }
       if (e.avatar.group) e.avatar.group.visible = !hide;
       e.avatar.drive(dt, {

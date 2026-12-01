@@ -37,3 +37,5 @@ Changed: game.js (bridge `window.VillaGame` + 1 line in the frame loop), multipl
 A player sitting on a chair or lying in a bed (F key) is shown in that pose to the others: the playerState update carries `seat` (index in the game's seat list, same on every client) while `anim` is `sit`. The chair/bed is marked taken for others while occupied, and freed when the player stands up, leaves or disconnects. Eating animation at tables is not synced.
 
 **Vehicles (phase 3d):** the starting car and motorbike move for everyone while a player drives them (position, heading, speed, steering; the bike rider is visible, the car driver is hidden). A vehicle someone else is driving cannot be entered. Untested in a real browser.
+
+**Passengers:** another player can press the ride button near a vehicle someone else is driving to ride along (one passenger per vehicle; the driver goes first). The passenger gets off when pressing the button again or when the driver gets out.

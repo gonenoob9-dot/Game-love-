@@ -12,6 +12,7 @@ export function buildNetState(local) {
   const speed = Math.hypot(local.vx || 0, local.vz || 0);
   let anim = 'idle';
   if (local.driving) anim = 'drive';
+  else if (Number.isInteger(local.ride) && local.ride >= 0 && local.ride < 2) anim = 'ride';
   else if (local.seated) anim = 'sit';
   else if (typeof local.hugAng === 'number') anim = 'hug';
   else if (local.swim) anim = 'swim';
@@ -21,6 +22,7 @@ export function buildNetState(local) {
   const out = { x: r(local.x, 2), y: r(local.y, 2), z: r(local.z, 2), yaw: r(local.yaw, 3), anim, char: local.char, outfit: local.outfit | 0 };
   if (anim === 'sit' && Number.isInteger(local.seatIndex) && local.seatIndex >= 0) out.seat = local.seatIndex;   // which chair/bed
   if (anim === 'hug') out.hugAng = r(local.hugAng, 3);
+  if (anim === 'ride') out.veh = local.ride;
   if (anim === 'drive' && Number.isInteger(local.veh) && local.veh >= 0 && local.veh < 2) { out.veh = local.veh; out.vh = r(local.vh || 0, 3); out.vv = r(local.vv || 0, 2); out.vs = r(local.vs || 0, 3); }
   return out;
 }

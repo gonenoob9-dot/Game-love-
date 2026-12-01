@@ -188,7 +188,7 @@ class RoomManager {
     const out = { id, x: st.x, y: st.y, z: st.z, yaw: st.yaw, anim: st.anim, char: st.char, outfit: st.outfit };
     if (Number.isInteger(st.seat)) out.seat = st.seat;
     if (typeof st.hugAng === 'number') out.hugAng = st.hugAng;
-    if (Number.isInteger(st.veh)) { out.veh = st.veh; out.vh = st.vh; out.vv = st.vv; out.vs = st.vs; }
+    if (Number.isInteger(st.veh)) { out.veh = st.veh; if (typeof st.vh === 'number') { out.vh = st.vh; out.vv = st.vv; out.vs = st.vs; } }
     if (st.tp) out.tp = true;
     return out;
   }

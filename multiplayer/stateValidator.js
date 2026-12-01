@@ -5,7 +5,7 @@
  * rebuilt into a fresh object, so unknown fields (e.g. a spoofed "id") are dropped.
  */
 const WORLD = { minX: -260, maxX: 200, minZ: -140, maxZ: 150, minY: -10, maxY: 60 };   // game clamps to x -230..175, z -110..125; margin on top
-const ANIMS = Object.freeze(['idle', 'walk', 'run', 'jump', 'swim', 'sit', 'drive', 'hug']);
+const ANIMS = Object.freeze(['idle', 'walk', 'run', 'jump', 'swim', 'sit', 'drive', 'ride', 'hug']);
 const CHARS = Object.freeze(['girl', 'boy']);
 const MAX_OUTFIT = 2;
 const MAX_SPEED = 70;   // m/s — faster than this between two updates is treated as a teleport (character switch etc.): clients snap instead of gliding
@@ -37,6 +37,10 @@ function validateState(raw) {
   if (anim === 'hug') {   // direction the body faces while embracing
     if (hugAng !== undefined && hugAng !== null && !isNum(hugAng)) return { ok: false, reason: 'bad-hug-angle' };
     if (isNum(hugAng)) out.state.hugAng = round(Math.atan2(Math.sin(hugAng), Math.cos(hugAng)), 3);
+  }
+  if (anim === 'ride' && veh !== undefined && veh !== null) {   // passenger on vehicle `veh` (position comes from the driver)
+    if (!Number.isInteger(veh) || veh < 0 || veh >= VEHICLES) return { ok: false, reason: 'bad-vehicle' };
+    out.state.veh = veh;
   }
   if (anim === 'drive' && veh !== undefined && veh !== null) {   // which of the two original vehicles (0 = car, 1 = bike) + its heading / speed / steering
     if (!Number.isInteger(veh) || veh < 0 || veh >= VEHICLES || ![vh, vv, vs].every(isNum)) return { ok: false, reason: 'bad-vehicle' };

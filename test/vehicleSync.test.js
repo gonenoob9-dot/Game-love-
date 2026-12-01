@@ -32,10 +32,12 @@ t('server relays the vehicle to the room, and late joiners see it', () => {
   const net = await import('../multiplayer/netState.mjs');
   const { RemotePlayers } = await import('../multiplayer/remotePlayers.mjs');
   const mk = () => {
-    const clock = { t: 0 }, b = { calls: [], veh: {}, live: new Set() };
+    const clock = { t: 0 }, b = { calls: [], veh: {}, riders: {}, live: new Set() };
     b.createAvatar = () => { const av = { group: { visible: true }, drive(dt, d) { b.calls.push({ d, vis: av.group.visible }); } }; return av; };
     b.disposeAvatar = () => {};
     b.driveVehicle = (id, k, p) => { b.veh[k] = { id, ...p }; return k === 1 ? { seat: { bike: true } } : {}; };
+    b.rideVehicle = (id, k) => { b.riders[k] = id; return k === 1 ? { seat: { bike: true, back: true } } : {}; };
+    b.unrideVehicle = (id, k) => { if (b.riders[k] === id) delete b.riders[k]; };
     b.releaseVehicle = (id, k) => { if (b.veh[k] && b.veh[k].id === id) delete b.veh[k]; };
     const rp = new RemotePlayers({ bridge: b, now: () => clock.t, interpDelayMs: 0, log: quiet }); rp.setRoom([{ id: 'me', name: 'Me' }, { id: 'b', name: 'B' }], 'me');
     return { clock, b, rp };
@@ -65,6 +67,19 @@ t('server relays the vehicle to the room, and late joiners see it', () => {
   t('driving a bought vehicle (no id) just hides the body; bridge refusing a vehicle is tolerated', () => {
     const c = mk(); assert.strictEqual(feed(c, S({ anim: 'drive' })).vis, false); assert.deepStrictEqual(c.b.veh, {});
     c.b.driveVehicle = () => false; assert.doesNotThrow(() => feed(c, S({ anim: 'drive', veh: 0, vh: 0, vv: 0, vs: 0 })));
+  });
+
+  t('passenger: validator + buildNetState + server keep only the vehicle id', () => {
+    const v = validateState({ ...base, anim: 'ride', veh: 1 }); assert.ok(v.ok); assert.strictEqual(v.state.veh, 1); assert.strictEqual(v.state.vh, undefined);
+    assert.strictEqual(validateState({ ...base, anim: 'ride', veh: 5 }).ok, false);
+    const s = net.buildNetState({ x: 1, y: 0, z: 1, yaw: 0, vx: 0, vz: 0, onGround: true, driving: false, ride: 0, char: 'boy', outfit: 0 });
+    assert.deepStrictEqual([s.anim, s.veh], ['ride', 0]); assert.strictEqual(net.buildNetState({ x: 1, y: 0, z: 1, yaw: 0, ride: -1, onGround: true, char: 'boy' }).anim, 'idle');
+  });
+  t('remote passenger: bike passenger drawn on the back seat, car passenger hidden, leaving frees the seat', () => {
+    const c = mk(); let r = feed(c, S({ anim: 'ride', veh: 1 })); assert.strictEqual(r.vis, true); assert.strictEqual(r.d.seat.back, true); assert.strictEqual(c.b.riders[1], 'b');
+    r = feed(c, S({ anim: 'ride', veh: 0 })); assert.strictEqual(r.vis, false); assert.strictEqual(c.b.riders[1], undefined); assert.strictEqual(c.b.riders[0], 'b');
+    feed(c, S({ anim: 'idle' })); assert.deepStrictEqual(c.b.riders, {});
+    feed(c, S({ anim: 'ride', veh: 0 })); c.rp.removePlayer('b'); assert.deepStrictEqual(c.b.riders, {});
   });
 
   for (const [name, fn] of tests) { try { fn(); console.log('  ok -', name); } catch (e) { console.error('  FAIL -', name, '\n', e.stack); process.exitCode = 1; } }

@@ -1029,7 +1029,23 @@ function standUp() {
   Object.assign(P, { x: s.ex, z: s.ez, y: s.by, vy: 0, on: true }); eyeY = s.by + EYE; vx = vz = 0;
   camera.rotation.x = 0; camera.position.set(P.x, eyeY, P.z); $('sleepFade').classList.remove('show');
 }
-const toggleSeat = () => { if (hug) return; if (driving) exitCar(); else if (seat) standUp(); else if (nearVeh()) enterCar(nearVeh()); else { const s = nearSpot(); if (s) sitDown(s); } };
+let riding = null;   // passenger on a vehicle another player drives: { v, h }
+const rideSeatFor = v => { const sn = Math.sin(v.h), cs = Math.cos(v.h), sz = (v.seatZ ?? 0.3) + 0.5; return { type: 'sit', bike: true, x: v.x - sn * sz, z: v.z - cs * sz, by: v.seatBy ?? 0.28, yaw: v.h - Math.PI, dream: !!v.dream, sport: !!v.sport }; };
+const nearRide = () => { if (driving || seat || riding || hug || Math.abs(P.y) > 1) return null; for (const v of fleet.slice(0, 2)) if (v.remoteDrv && !v.rider && Math.hypot(P.x - v.x, P.z - v.z) < v.near) return v; return null; };
+function startRide(v) { riding = { v, h: v.h }; v.rider = 'me'; vx = vz = 0; P.vy = 0; camera.rotation.set(0, v.h + Math.PI, 0); toast('🚗 អ្នកជិះជាមួយ — ចុចប៊ូតុងដើម្បីចុះ'); }
+function exitRide() {
+  const v = riding.v; if (v.rider === 'me') v.rider = null; riding = null;
+  Object.assign(P, { x: v.x - Math.cos(v.h) * (v.bike ? 1.2 : 2.1), z: v.z + Math.sin(v.h) * (v.bike ? 1.2 : 2.1), y: 0, vy: 0, on: true });
+  eyeY = EYE; vx = vz = 0; camera.rotation.x = 0; camera.position.set(P.x, eyeY, P.z);
+}
+function rideStep() {
+  const v = riding.v; if (!v.remoteDrv) { exitRide(); return; }   // the driver got out
+  camera.rotation.y += v.h - riding.h; riding.h = v.h; jumpReq = false; vx = vz = 0; P.y = 0; P.vy = 0;
+  const sn = Math.sin(v.h), cs = Math.cos(v.h), tps = camMode === 'tps';
+  if (v.bike) { const s = rideSeatFor(v); P.x = s.x; P.z = s.z; camera.position.set(s.x - (tps ? 0 : sn * 0.3), 1.5 + (v.seatBy ? v.seatBy - 0.28 : 0) - (v.sport ? 0.15 : 0), s.z - (tps ? 0 : cs * 0.3)); }
+  else { P.x = v.x - cs * 0.4 + sn * 0.1; P.z = v.z + sn * 0.4 + cs * 0.1; camera.position.set(P.x, tps ? 1.6 + (v.eyeH ? 0.6 : 0) : (v.eyeH || 1.15), P.z); }
+}
+const toggleSeat = () => { if (hug) return; if (riding) exitRide(); else if (driving) exitCar(); else if (!nearVeh() && nearRide()) startRide(nearRide()); else if (seat) standUp(); else if (nearVeh()) enterCar(nearVeh()); else { const s = nearSpot(); if (s) sitDown(s); } };
 function seatStep(dt) {
   if (keys.KeyW || keys.KeyS || keys.KeyA || keys.KeyD || jumpReq || Math.hypot(joy.x, joy.y) > .5) { jumpReq = false; standUp(); return; }
   P.x = seat.x; P.z = seat.z; P.y = seat.by;
@@ -1377,12 +1393,12 @@ function carStep(v, dt) {
 let camMode = 'tps', camDist = 3, lookSens = 1;
 const eyePos = new THREE.Vector3(P.x, EYE, P.z);   // real eye position (first-person point)
 function applyView() {
-  me.group.visible = camMode === 'tps' && (!driving || dv.bike);
+  me.group.visible = camMode === 'tps' && (!driving || dv.bike) && (!riding || riding.v.bike);
   heldFP.visible = (!!held || !!eating || !!drink || baby.state === 'held' || bottle.state === 'held') && camMode === 'fps' && !driving && !swimming;              // your own body is only shown in third person
   if (camMode !== 'tps') { camera.position.copy(eyePos); return; }
   const th = camera.rotation.y, ph = camera.rotation.x;
   const fx = -Math.sin(th) * Math.cos(ph), fy = Math.sin(ph), fz = -Math.cos(th) * Math.cos(ph);
-  const cd = driving ? (dv.bike ? camDist * 1.2 + 1.2 : camDist * 1.6 + 2) : camDist;
+  const cd = driving || riding ? ((riding ? riding.v : dv).bike ? camDist * 1.2 + 1.2 : camDist * 1.6 + 2) : camDist;
   let d = cd;
   for (let s = 0.3; s <= cd; s += 0.2) {        // pull the camera in when a wall / furniture is behind us
     const x = eyePos.x - fx * s, y = eyePos.y - fy * s, z = eyePos.z - fz * s;
@@ -2603,7 +2619,7 @@ function update(dt) {
   swimming = false;
   allVeh().forEach(v => carStep(v, dt));
   cartStep(dt); bananaStep(dt);
-  if (driving) { /* camera + position handled in carStep */ } else if (seat) seatStep(dt); else if (hug) hugStep(dt); else {
+  if (driving) { /* camera + position handled in carStep */ } else if (riding) rideStep(); else if (seat) seatStep(dt); else if (hug) hugStep(dt); else {
   const wd = poolDepth(P.x, P.z, P.y), swimNow = wd > 1.05, wadeNow = wd > 0.05 && !swimNow; swimming = swimNow;   // in the pool?
   const f = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0) - joy.y;
   const s = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0) + joy.x;
@@ -2634,10 +2650,10 @@ function update(dt) {
   }
   eyePos.copy(camera.position);
   girl.update(dt); boy.update(dt); dogStep(dt); babyStep(dt); shopStep(dt); aiDriveStep(dt); pcStep(dt); fridgeStep(dt); fuelStep(dt); poolStep(dt); cookStep(dt); eatingStep(dt);
-  me.drive(dt, { x: P.x, y: P.y, z: P.z, vx, vz, seat: driving && dv.bike ? bikeSeat : seat, yaw: camera.rotation.y, swim: swimming, swimY: P.y + EYE - 0.4, eating: !!eating, hug: hug && { ang: hug.ang, e: Math.max(0, Math.min(1, hug.t / .6, (5 - hug.t) / .4)) } });
-  const nc = nearVeh(), ns = driving || nc || seat || nearSpot(), sb = $('sitBtn');
+  me.drive(dt, { x: P.x, y: P.y, z: P.z, vx, vz, seat: driving && dv.bike ? bikeSeat : riding && riding.v.bike ? rideSeatFor(riding.v) : seat, yaw: camera.rotation.y, swim: swimming, swimY: P.y + EYE - 0.4, eating: !!eating, hug: hug && { ang: hug.ang, e: Math.max(0, Math.min(1, hug.t / .6, (5 - hug.t) / .4)) } });
+  const nc = nearVeh(), nr = nearRide(), ns = driving || riding || nc || nr || seat || nearSpot(), sb = $('sitBtn');
   sb.classList.toggle('show', !!ns); sb.classList.toggle('drv', !!driving);   // while driving the exit button moves up under the speed / fuel bar so it does not cover the vehicle
-  if (ns) sb.textContent = (driving ? (dv.bike ? '🚪 Get off' : '🚪 Exit car') : nc ? (nc.bike ? '🏍 Ride' : '🚗 Drive') : seat ? '🧍 Stand up' : ns.type === 'sleep' ? '🛏 Sleep' : '🪑 Sit') + (mobile ? '' : ' [F]');
+  if (ns) sb.textContent = (riding ? '🚪 ចុះ' : driving ? (dv.bike ? '🚪 Get off' : '🚪 Exit car') : nr && !nc ? '🚗 ជិះជាមួយ' : nc ? (nc.bike ? '🏍 Ride' : '🚗 Drive') : seat ? '🧍 Stand up' : ns.type === 'sleep' ? '🛏 Sleep' : '🪑 Sit') + (mobile ? '' : ' [F]');
   const fb = $('followBtn'), cf = canFollow(); fb.classList.toggle('show', cf); if (cf) fb.textContent = 'តាមខ្ញុំ' + (mobile ? '' : ' [G]');
   const hb = $('hugBtn'), ch = canHug(); hb.classList.toggle('show', ch); if (ch) hb.textContent = (AI_COMPANION ? 'ឱប' : ((mpHugState() || {}).label || 'ឱប')) + (mobile ? '' : ' [H]');
   const cbuy = canBuy() && !buyOpen; buyBtn.classList.toggle("show", cbuy); if (cbuy) buyBtn.textContent = '🛒 ទិញ' + (mobile ? '' : ' [B]');
@@ -2683,10 +2699,15 @@ window.VillaGame = {
     const sn = Math.sin(v.h), cs = Math.cos(v.h), sz = v.seatZ ?? 0.3;   // same seat the local rider uses
     return { seat: { type: 'sit', bike: true, x: v.x - sn * sz, z: v.z - cs * sz, by: v.seatBy ?? 0.28, yaw: v.h - Math.PI, dream: !!v.dream, sport: !!v.sport } };
   },
+  rideVehicle(id, k) {   // a remote passenger sits on original vehicle k: where to draw them
+    const v = fleet[k]; if (!v || k > 1) return false; v.rider = id;
+    return v.bike ? { seat: rideSeatFor(v) } : {};
+  },
+  unrideVehicle(id, k) { const v = fleet[k]; if (v && v.rider === id) v.rider = null; },
   releaseVehicle(id, k) { const v = fleet[k]; if (v && v.remoteDrv === id) { v.remoteDrv = null; v.v = 0; } },
   hugState: null, hugPressed: null,   // set by multiplayer/remoteSync.js (hug another player: ask -> they accept)
   toast: msg => toast(msg),
-  busy: () => !!(hug || driving || seat || swimming),
+  busy: () => !!(hug || driving || riding || seat || swimming),
   startPlayerHug(pp, stepIn) {   // embrace the player standing at pp; the one who accepts steps in close to the one who asked
     if (hug || driving || seat) return false;
     const dx = pp.x - P.x, dz = pp.z - P.z, d = Math.hypot(dx, dz) || 1;
@@ -2705,7 +2726,7 @@ window.VillaGame = {
   },
   getLocalState() {   // read-only snapshot of the character this player controls
     const k = me === boy ? 'boy' : 'girl';
-    return { x: P.x, y: P.y, z: P.z, yaw: camera.rotation.y, vx, vz, onGround: P.on, swim: swimming, seated: !!seat, seatIndex: seat ? spots.indexOf(seat) : -1, hugAng: hug ? hug.ang : null, driving: !!driving, veh: driving && dv.key <= 1 ? dv.key : -1, vh: driving ? dv.h : 0, vv: driving ? dv.v : 0, vs: driving ? dv.steer : 0, char: k, outfit: outfitNow[k] ?? (save.outfit?.[k] || 0) };
+    return { x: P.x, y: P.y, z: P.z, yaw: camera.rotation.y, vx, vz, onGround: P.on, swim: swimming, seated: !!seat, seatIndex: seat ? spots.indexOf(seat) : -1, hugAng: hug ? hug.ang : null, driving: !!driving, ride: riding ? riding.v.key : -1, veh: driving && dv.key <= 1 ? dv.key : -1, vh: driving ? dv.h : 0, vv: driving ? dv.v : 0, vs: driving ? dv.steer : 0, char: k, outfit: outfitNow[k] ?? (save.outfit?.[k] || 0) };
   },
   createAvatar(kind, outfit, name) {   // a remote player's body: same models + same puppet/rig animation as the local characters, driven only by network data
     const list = OUTFITS[kind] ? OUTFITS[kind].list() : [], m = list[outfit] || list[0] || null;
