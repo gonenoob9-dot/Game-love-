@@ -2746,7 +2746,9 @@ window.VillaGame = {
     for (const k of ['bottle', 'bear']) {
       const n = itemNet[k]; if (!n.holder) continue;
       const av = this.getRemoteAvatar(n.holder);
-      if (av !== n.av) { if (n.av && n.av.setHold) n.av.setHold(null); n.av = av; if (av && av.setHold) av.setHold(k === 'bottle' ? makeBottle() : makeBear()); }
+      const busy = (k === 'bottle' && rAct.kind === 'feed') || (k === 'bear' && rAct.kind === 'play');   // it is at the baby's mouth / in its arms right now: not in the carrier's hand
+      const want = busy ? null : av;
+      if (want !== n.av) { if (n.av && n.av.setHold) n.av.setHold(null); n.av = want; if (want && want.setHold) want.setHold(k === 'bottle' ? makeBottle() : makeBear()); }
     }
   },
   getHeldItems: () => [bottle.state !== 'home' && bottle.state !== 'remote' ? 'bottle' : null, bear.state !== 'home' && bear.state !== 'remote' ? 'bear' : null].filter(Boolean),
