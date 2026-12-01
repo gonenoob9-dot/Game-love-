@@ -596,11 +596,16 @@ const cartObj = (function handCart() {
 const cartBtn = document.createElement('button'); cartBtn.id = 'cartBtn'; document.body.appendChild(cartBtn);
 const cartFree = () => !driving && !seat && !hug && !swimming && Math.abs(P.y) < 1.2;
 const cartNear = () => Math.hypot(P.x - cartObj.g.position.x, P.z - cartObj.g.position.z) < 3.2 || Math.hypot(P.x - (cartObj.g.position.x + Math.cos(cartObj.g.rotation.y) * 2.1), P.z - (cartObj.g.position.z - Math.sin(cartObj.g.rotation.y) * 2.1)) < 1.8;
-const cartLoad = [];                                                        // bunches lying on the cart planks
+const cartLoad = []; cartLoad.tgt = 'cart';                                                        // bunches lying on the cart planks
 const CART_SLOTS = [[-0.55, -0.2], [-0.55, 0.2], [-0.05, -0.2], [-0.05, 0.2], [0.45, -0.2], [0.45, 0.2]];
+const farmHook = (name, arg) => { const f = window.VillaGame && window.VillaGame[name]; if (f) { try { f(arg); } catch (e) { /* offline */ } } };   // tells the room (set by multiplayer/remoteSync.js)
+const farmNet = { room: false, host: true, chop: null };   // in a room only the host grows the banana trees; everybody else follows what the server says
+const STAGE_NAME = { n: 'none', g: 'green', r: 'ripe' };
+const cartNet = { owner: null, tx: 0, tz: 0, tr: 0, has: false, sendAt: 0 };   // owner = another player who is pulling / hitching the cart
 function setBananaStage(t, st) { t.stage = st; t.t = 0; t.wait = (st === 'none' ? 35 : 45) + Math.random() * 40; for (const k in t.meshes) t.meshes[k].visible = k === st; }
 function bananaStep(dt) {                                                   // bud -> green bananas -> ripe over time (ripe stays until chopped)
-  for (const t of bananaTrees) { if (t.stage === 'ripe') continue; t.t += dt; if (t.t >= t.wait) setBananaStage(t, t.stage === 'none' ? 'green' : 'ripe'); }
+  if (farmNet.room && !farmNet.host) return;
+  bananaTrees.forEach((t, i) => { if (t.stage === 'ripe') return; t.t += dt; if (t.t >= t.wait) { const ns = t.stage === 'none' ? 'green' : 'ripe'; setBananaStage(t, ns); if (farmNet.room) farmHook('bananaChanged', { act: 'grow', i, st: ns === 'green' ? 'g' : 'r' }); } });
 }
 function aimBunch() {                                                       // the uncut ripe bunch under the crosshair (white dot)
   if (!cartFree() || !handsFree() || bunchHeld) return null;
@@ -619,11 +624,15 @@ const bedPt = v => ({ x: v.x - Math.sin(v.h) * BED_D, z: v.z - Math.cos(v.h) * B
 const trucks = () => fleet.filter(v => v.truck);
 const nearBed = () => !driving ? trucks().find(v => { const b = bedPt(v); return Math.hypot(P.x - b.x, P.z - b.z) < 3.4 && Math.abs(P.y) < 1; }) : null;
 const canPutTruck = () => bunchHeld && cartFree() && !!nearBed();
+function addTruckBunch(v) {
+  const n = v.load.length, sl = BED_SLOTS[n % BED_SLOTS.length], b = makeBunch();
+  b.rotation.set(0, n * 1.3, Math.PI / 2 * 0.92); b.position.set(sl[0], BED_Y + (n >= BED_SLOTS.length ? 0.3 : 0), sl[1]); v.group.add(b); v.load.push(b);
+}
+function addCartBunch() { const b = makeBunch(), sl = CART_SLOTS[cartLoad.length]; b.rotation.set(0, cartLoad.length * 1.3, Math.PI / 2 * 0.92); b.position.set(sl[0], 0.62, sl[1]); cartObj.g.add(b); cartLoad.push(b); }
 function putTruck() {
   const v = nearBed(); if (!v) return false;
   if (v.load.length >= BED_SLOTS.length * 2) { toast('ក្រោយឡានពេញហើយ'); return true; }
-  const n = v.load.length, sl = BED_SLOTS[n % BED_SLOTS.length], b = makeBunch();
-  b.rotation.set(0, n * 1.3, Math.PI / 2 * 0.92); b.position.set(sl[0], BED_Y + (n >= BED_SLOTS.length ? 0.3 : 0), sl[1]); v.group.add(b); v.load.push(b);
+  addTruckBunch(v); if (v.load.tgt) farmHook('loadChanged', { tgt: v.load.tgt, act: 'add' });
   bunchHeld = false; refreshHeld(); toast('🍌 ដាក់ចេកក្នុងឡាន (' + v.load.length + ')'); return true;
 }
 const canPutBunch = () => bunchHeld && cartFree() && cartNear();
@@ -632,31 +641,34 @@ function bananaUse() {                                                      // r
   if (!canPutBunch() && canPutTruck()) return putTruck();
   if (canPutBunch()) {
     if (cartLoad.length >= CART_SLOTS.length) { toast('រទេះពេញហើយ'); return true; }
-    const b = makeBunch(), sl = CART_SLOTS[cartLoad.length]; b.rotation.set(0, cartLoad.length * 1.3, Math.PI / 2 * 0.92); b.position.set(sl[0], 0.62, sl[1]); cartObj.g.add(b); cartLoad.push(b);
+    addCartBunch(); farmHook('loadChanged', { tgt: 'cart', act: 'add' });
     bunchHeld = false; refreshHeld(); toast('🍌 ដាក់ចេកក្នុងរទេះ (' + cartLoad.length + ')'); return true;
   }
   const t = aimBunch();
-  if (t) { setBananaStage(t, 'none'); bunchHeld = true; refreshHeld(); toast('🔪 កាប់ចេកបានមួយស្និត → យកទៅដាក់រទេះ'); return true; }
+  if (t) { setBananaStage(t, 'none'); bunchHeld = true; refreshHeld(); if (farmNet.room) { const i = bananaTrees.indexOf(t); farmNet.chop = { i, at: performance.now() }; farmHook('bananaChanged', { act: 'chop', i }); } toast('🔪 កាប់ចេកបានមួយស្និត → យកទៅដាក់រទេះ'); return true; }
   return false;
 }
-function cartPark() {
+const cartSend = act => { const g = cartObj.g; farmHook('cartChanged', { act, x: g.position.x, z: g.position.z, r: g.rotation.y }); };
+function cartPark(silent) {
   const c = cartObj, g = c.g, ca = Math.abs(Math.cos(g.rotation.y)), sa = Math.abs(Math.sin(g.rotation.y)), w = 1.9 * ca + 1.5 * sa, d = 1.9 * sa + 1.5 * ca;
   Object.assign(c.col, { x0: g.position.x - w / 2, x1: g.position.x + w / 2, z0: g.position.z - d / 2, z1: g.position.z + d / 2, on: true });
   c.pulling = false; c.hitched = false; c.veh = null;
+  if (!silent && farmNet.room) cartSend('park');
 }
 /* hitch the cart behind a motorbike: reverse the bike up to the handle end (auto) or press the button */
 const hitchPt = v => ({ x: v.x - Math.sin(v.h) * 0.95, z: v.z - Math.cos(v.h) * 0.95 });
 const cartEnd = () => { const g = cartObj.g, a = g.rotation.y; return { x: g.position.x + Math.cos(a) * 2.1, z: g.position.z - Math.sin(a) * 2.1 }; };
 const hitchDist = () => { const h = hitchPt(dv), e = cartEnd(); return Math.hypot(h.x - e.x, h.z - e.z); };
-const canHitch = () => driving && dv.bike && !cartObj.hitched && !cartObj.pulling && hitchDist() < 1.7;
-function cartHitch() { const c = cartObj; c.hitched = true; c.veh = dv; c.col.on = false; toast('🔗 ភ្ជាប់រទេះជាមួយម៉ូតូហើយ'); }
+const canHitch = () => driving && dv.bike && !cartNet.owner && !cartObj.hitched && !cartObj.pulling && hitchDist() < 1.7;
+function cartHitch() { const c = cartObj; c.hitched = true; c.veh = dv; c.col.on = false; if (farmNet.room) cartSend('hitch'); toast('🔗 ភ្ជាប់រទេះជាមួយម៉ូតូហើយ'); }
 function cartToggle() {
   const c = cartObj;
   if (c.hitched) { cartPark(); toast('🔓 ដោះរទេះហើយ'); return; }
   if (canHitch()) { cartHitch(); return; }
   if (c.pulling) { cartPark(); toast('🛒 ដាក់រទេះហើយ'); return; }
   if (!cartFree() || !cartNear()) return;
-  c.pulling = true; c.col.on = false; toast('🛒 កំពុងអូសរទេះ');
+  if (cartNet.owner) { toast('មានអ្នកដទៃកំពុងអូសរទេះ'); return; }
+  c.pulling = true; c.col.on = false; if (farmNet.room) cartSend('take'); toast('🛒 កំពុងអូសរទេះ');
 }
 cartBtn.onclick = e => { cartToggle(); e.currentTarget.blur(); };
 addEventListener('keydown', e => { if (e.code === 'KeyN' && running) cartToggle(); });
@@ -675,7 +687,14 @@ function cartStep(dt) {
   if (!c.hitched && canHitch() && dv.v < -0.3 && hitchDist() < 1.1) cartHitch();     // backing up to the cart hooks it on
   if (c.hitched) cartFollow(hitchPt(c.veh), 2.35, true, dt);
   else if (c.pulling) cartFollow(P, 2.1, false, dt);
-  const show = c.hitched || canHitch() || (cartFree() && (c.pulling || cartNear()));
+  else if (cartNet.owner && cartNet.has) {   // another player pulls it: glide to where they say it is
+    const g = c.g, ox = g.position.x, oz = g.position.z, far = Math.hypot(cartNet.tx - ox, cartNet.tz - oz) > 8, k = far ? 1 : 1 - Math.exp(-dt * 12);
+    g.position.x += (cartNet.tx - ox) * k; g.position.z += (cartNet.tz - oz) * k;
+    const th = g.rotation.y, roll = (g.position.x - ox) * Math.cos(th) - (g.position.z - oz) * Math.sin(th); c.wheels.forEach(w => w.rotation.z -= roll / 0.34);
+    g.rotation.y += Math.atan2(Math.sin(cartNet.tr - th), Math.cos(cartNet.tr - th)) * (far ? 1 : 1 - Math.exp(-dt * 9));
+  }
+  if ((c.pulling || c.hitched) && farmNet.room) { const now = performance.now(); if (now - cartNet.sendAt > 100) { cartNet.sendAt = now; cartSend('pose'); } }
+  const show = !cartNet.owner && (c.hitched || canHitch() || (cartFree() && (c.pulling || cartNear())));
   cartBtn.classList.toggle('show', show);
   if (show) cartBtn.textContent = (c.hitched ? '🔓 ដោះរទេះ' : canHitch() ? '🔗 ភ្ជាប់រទេះ' : c.pulling ? '↩ ដាក់រទេះ' : '🛒 អូសរទេះ') + (mobile ? '' : ' [N]');
 }
@@ -1686,7 +1705,7 @@ const canSellFruit = () => cartFree() && nearFruitShop();
 const sellCount = () => sellLoads().reduce((a, l) => a + l.length, 0);
 function fruitSell() {                                                   // sell every banana bunch on the cart / truck standing inside the red circle
   if (!canSellFruit()) return false;
-  let n = 0; sellLoads().forEach(l => { n += l.length; l.forEach(b => b.removeFromParent()); l.length = 0; });
+  let n = 0; sellLoads().forEach(l => { n += l.length; l.forEach(b => b.removeFromParent()); l.length = 0; if (l.tgt) farmHook('loadChanged', { tgt: l.tgt, act: 'clear' }); });
   save.money += n * FRUIT.price; saveGame(); updateMoney(true); toast('🍌 លក់ចេក ' + n + ' ស្និត +' + fmt(n * FRUIT.price)); return true;
 }
 
@@ -1818,7 +1837,7 @@ const BIKE_SLOTS = [[14.2, 13.2], [15.8, 13.2], [17.4, 13.2], [19.0, 13.2], [20.
 function addVeh(kind, col, n, model, uid) {   // a bought vehicle (n = how many of this kind we already have -> its parking spot)
   const slots = kind === 'car' ? CAR_SLOTS : BIKE_SLOTS, s = slots[n % slots.length];
   const tk = kind === 'car' && model === 'raptor', dr = kind === 'bike' && model === 'dream' && !!HONDA, sp = kind === 'bike' && model === 'bmw' && !!BMW;
-  const v = { ...(tk ? buildTruckModel(col, true) : kind === 'car' ? buildCarModel(col) : buildBikeModel(col, model, true)), x: s[0], z: s[1], h: 0, v: 0, steer: 0, spin: 0, ...(tk ? TRUCK_CFG : kind === 'car' ? CAR_CFG : dr ? DREAM_CFG : sp ? BMW_CFG : BIKE_CFG), slot: s, active: true, key: fleet.length, truck: tk, load: [], vinfo: { k: kind, c: col, m: model || '', u: uid || '' } };
+  const v = { ...(tk ? buildTruckModel(col, true) : kind === 'car' ? buildCarModel(col) : buildBikeModel(col, model, true)), x: s[0], z: s[1], h: 0, v: 0, steer: 0, spin: 0, ...(tk ? TRUCK_CFG : kind === 'car' ? CAR_CFG : dr ? DREAM_CFG : sp ? BMW_CFG : BIKE_CFG), slot: s, active: true, key: fleet.length, truck: tk, load: Object.assign([], { tgt: uid || '' }), vinfo: { k: kind, c: col, m: model || '', u: uid || '' } };
   fleet.push(v); return v;
 }
 const ghosts = new Map();   // vehicles other players drive that we do not own (built from their description, never part of our own fleet / save)
@@ -2796,7 +2815,7 @@ window.VillaGame = {
     if (!silent && d.state === 'cooking' && was !== 'cooking') toast(p.emoji + ' មានគេចាប់ផ្ដើមដាំ' + potWord(p));
   },
   setFridge(open) { fridge.open = !!open; fridge.byMe = false; },   // somebody else opened / closed it
-  makeHold: key => key === 'rice' || key === 'soup' ? makeBowl(key) : key === 'spoon' ? makeSpoon() : /^can[0-4]$/.test(key) ? makeCan(CAN_COLS[+key[3]]) : null,
+  makeHold: key => key === 'bunch' ? makeBunch() : key === 'rice' || key === 'soup' ? makeBowl(key) : key === 'spoon' ? makeSpoon() : /^can[0-4]$/.test(key) ? makeCan(CAN_COLS[+key[3]]) : null,
   tableChanged: null,
   getTable: () => tableItems.map(it => ({ slot: TABLE_SLOTS.indexOf(it.slot), kind: it.kind })).filter(o => o.slot >= 0),
   setTableItem(d) {   // somebody put a bowl on the table / finished eating one
@@ -2910,6 +2929,43 @@ window.VillaGame = {
   },
   unrideVehicle(id, k) { if (k === 2) { for (const v of [...fleet, ...ghosts.values()]) if (v.rider === id) v.rider = null; return; } const v = fleet[k]; if (v && v.rider === id) v.rider = null; },
   releaseVehicle(id, k) { if (k === 2) { dropGhost(id); for (const f of fleet) if (f.remoteDrv === id) { f.remoteDrv = null; f.v = 0; } return; } const v = fleet[k]; if (v && v.remoteDrv === id) { v.remoteDrv = null; v.v = 0; } },
+  bananaChanged: null, cartChanged: null, loadChanged: null,   // set by multiplayer/remoteSync.js
+  setFarmRoom(inRoom, host) { farmNet.room = !!inRoom; farmNet.host = !!host; if (!inRoom) { farmNet.chop = null; if (cartNet.owner) this.setCart(null); } },
+  getBananaStages: () => bananaTrees.map(t => t.stage === 'ripe' ? 'r' : t.stage === 'green' ? 'g' : 'n').join(''),
+  setBanana(d) {   // the room's word about the banana trees: somebody chopped / one grew / the full list
+    if (!d) return;
+    const set = (i, ch) => { const t = bananaTrees[i], st = STAGE_NAME[ch]; if (t && st && t.stage !== st) setBananaStage(t, st); };
+    if (d.act === 'chop') set(d.i, 'n');
+    else if (d.act === 'grow') set(d.i, d.st);
+    else if (d.act === 'reset' && typeof d.s === 'string') {
+      const rejected = farmNet.chop && performance.now() - farmNet.chop.at < 4000 && d.s[farmNet.chop.i] !== 'r';
+      for (let i = 0; i < d.s.length; i++) set(i, d.s[i]);
+      if (rejected && bunchHeld) { bunchHeld = false; refreshHeld(); toast('មានអ្នកដទៃកាប់ចេកនោះមុនហើយ'); }
+      farmNet.chop = null;
+    }
+  },
+  setLoad(d) {   // how many banana bunches lie on the cart ('cart') or on a family truck (its uid)
+    if (!d || !Number.isInteger(d.n)) return;
+    const arr = d.tgt === 'cart' ? cartLoad : (fleet.find(v => v.truck && v.vinfo && v.vinfo.u === d.tgt) || {}).load;
+    if (!arr) return;
+    const v = d.tgt === 'cart' ? null : fleet.find(f => f.load === arr), cap = d.tgt === 'cart' ? CART_SLOTS.length : BED_SLOTS.length * 2, n = Math.max(0, Math.min(cap, d.n));
+    while (arr.length > n) arr.pop().removeFromParent();
+    while (arr.length < n) { if (v) addTruckBunch(v); else addCartBunch(); }
+  },
+  setCart(d, selfId) {   // the room's word about the hand cart: parked somewhere, or pulled / hitched by somebody else
+    const c = cartObj, g = c.g;
+    if (!d) { if (cartNet.owner) { cartNet.owner = null; cartNet.has = false; cartPark(true); } return; }
+    if (d.by && d.by === selfId) return;
+    if (d.reject && (c.pulling || c.hitched)) { cartPark(true); toast('មានអ្នកដទៃកំពុងអូសរទេះ'); }
+    if (d.mode === 'pull' || d.mode === 'hitch') {
+      if (c.pulling || c.hitched) return;   // we were first locally; the server will correct us if not
+      cartNet.owner = d.by; cartNet.tx = d.x; cartNet.tz = d.z; cartNet.tr = d.r; cartNet.has = true; c.col.on = false;
+      if (!c.wasRemote) c.wasRemote = true;
+    } else {
+      cartNet.owner = null; cartNet.has = false; c.wasRemote = false;
+      if (typeof d.x === 'number' && !c.pulling && !c.hitched) { g.position.x = d.x; g.position.z = d.z; g.rotation.y = d.r; cartPark(true); }
+    }
+  },
   vehBought: null,   // set by multiplayer/remoteSync.js: tells the room about a vehicle we just bought
   addSharedVehicle(d, announce) {   // a family member bought a vehicle: it is ours too (kept in our own save)
     if (!d || typeof d.uid !== 'string' || (d.kind !== 'car' && d.kind !== 'bike') || !Number.isInteger(d.col)) return false;
@@ -2943,7 +2999,7 @@ window.VillaGame = {
   },
   getLocalState() {   // read-only snapshot of the character this player controls
     const k = me === boy ? 'boy' : 'girl';
-    return { x: P.x, y: P.y, z: P.z, yaw: camera.rotation.y, vx, vz, onGround: P.on, swim: swimming, hold: held ? held.kind : drink ? 'can' + Math.max(0, CAN_COLS.indexOf(drink.col)) : null, eating: !!eating, seated: !!seat, seatIndex: seat ? spots.indexOf(seat) : -1, hugAng: hug ? hug.ang : null, driving: !!driving, ride: riding ? (riding.v.key >= 0 && riding.v.key <= 1 ? riding.v.key : 2) : -1, rd: riding && !(riding.v.key >= 0 && riding.v.key <= 1) ? riding.v.remoteDrv : null, veh: driving ? (dv.key <= 1 ? dv.key : 2) : -1, vd: driving && dv.key > 1 ? dv.vinfo : null, vh: driving ? dv.h : 0, vv: driving ? dv.v : 0, vs: driving ? dv.steer : 0, char: k, outfit: outfitNow[k] ?? (save.outfit?.[k] || 0) };
+    return { x: P.x, y: P.y, z: P.z, yaw: camera.rotation.y, vx, vz, onGround: P.on, swim: swimming, hold: held ? held.kind : bunchHeld ? 'bunch' : drink ? 'can' + Math.max(0, CAN_COLS.indexOf(drink.col)) : null, eating: !!eating, seated: !!seat, seatIndex: seat ? spots.indexOf(seat) : -1, hugAng: hug ? hug.ang : null, driving: !!driving, ride: riding ? (riding.v.key >= 0 && riding.v.key <= 1 ? riding.v.key : 2) : -1, rd: riding && !(riding.v.key >= 0 && riding.v.key <= 1) ? riding.v.remoteDrv : null, veh: driving ? (dv.key <= 1 ? dv.key : 2) : -1, vd: driving && dv.key > 1 ? dv.vinfo : null, vh: driving ? dv.h : 0, vv: driving ? dv.v : 0, vs: driving ? dv.steer : 0, char: k, outfit: outfitNow[k] ?? (save.outfit?.[k] || 0) };
   },
   createAvatar(kind, outfit, name) {   // a remote player's body: same models + same puppet/rig animation as the local characters, driven only by network data
     const list = OUTFITS[kind] ? OUTFITS[kind].list() : [], m = list[outfit] || list[0] || null;

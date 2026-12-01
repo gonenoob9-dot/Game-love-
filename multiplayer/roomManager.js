@@ -94,7 +94,7 @@ class RoomManager {
     }
     const code = this._generateCode();
     const player = { id: playerId, name: RoomManager.sanitizeName(name, playerId), joinedAt: Date.now(), state: null };
-    const room = { code, hostId: playerId, createdAt: Date.now(), players: new Map([[playerId, player]]), dirty: new Set(), doors: new Set(), dog: null, baby: null, needs: { h: 0, p: 0 }, items: { bottle: null, bear: null }, shop: null, money: null, table: {}, pots: [{ state: 'idle', left: 0, at: 0 }, { state: 'idle', left: 0, at: 0 }], fridge: false, vehicles: [] };
+    const room = { code, hostId: playerId, createdAt: Date.now(), players: new Map([[playerId, player]]), dirty: new Set(), doors: new Set(), dog: null, baby: null, needs: { h: 0, p: 0 }, items: { bottle: null, bear: null }, shop: null, money: null, table: {}, pots: [{ state: 'idle', left: 0, at: 0 }, { state: 'idle', left: 0, at: 0 }], fridge: false, vehicles: [], banana: null, cart: { mode: 'park', by: null, x: null, z: null, r: null }, loads: {} };
     this.rooms.set(code, room);
     this.playerRoom.set(playerId, code);
     return { room: this._snapshot(room), player: { id: player.id, name: player.name } };
@@ -132,6 +132,8 @@ class RoomManager {
     if (room.shop && room.shop.by === playerId) { room.shop = null; shopReset = true; }
     const itemsReset = [];   // things the leaving player was carrying go back home
     for (const k of Object.keys(room.items)) if (room.items[k] === playerId) { room.items[k] = null; itemsReset.push(k); }
+    let cartReset = null;   // the one pulling the cart leaves: it stays where it is
+    if (room.cart.by === playerId) { Object.assign(room.cart, { mode: 'park', by: null }); cartReset = this._cartView(room); }
     let babyReset = null;   // the leaving player was carrying the baby: it goes back to the last bed
     if (room.baby && room.baby.by === playerId) { room.baby = { st: 'bed', bed: room.baby.bed, by: null }; babyReset = room.baby; }
     room.players.delete(playerId);
@@ -147,7 +149,7 @@ class RoomManager {
       room.hostId = room.players.keys().next().value;
       newHostId = room.hostId;
     }
-    return { code, player: { id: playerId, name: player ? player.name : '' }, roomDeleted: false, newHostId, room: this._snapshot(room), babyReset, itemsReset, shopReset };
+    return { code, player: { id: playerId, name: player ? player.name : '' }, roomDeleted: false, newHostId, room: this._snapshot(room), babyReset, itemsReset, shopReset, cartReset };
   }
 
   /* ---------- Phase 2: movement state ---------- */
@@ -288,6 +290,56 @@ class RoomManager {
     if (!room) return null;
     room.fridge = open; return code;
   }
+  /* ---- banana trees (the host grows them, anybody may chop a ripe one), the shared hand cart, and the bunches lying on the cart / family trucks ---- */
+  bananaAction(playerId, v) {
+    const code = this.playerRoom.get(playerId);
+    const room = code && this.rooms.get(code);
+    if (!room) return { code: null };
+    const rank = { n: 0, g: 1, r: 2 };
+    if (v.act === 'seed') {
+      if (room.hostId !== playerId || room.banana) return { code, ok: true };   // only the host, only once
+      room.banana = v.s.split(''); return { code, ok: true };
+    }
+    if (v.act === 'grow') {
+      if (room.hostId !== playerId || !room.banana) return { code, ok: true };
+      if (rank[v.st] <= rank[room.banana[v.i]]) return { code, ok: true };      // growth only moves forward (a stale report can never undo a chop)
+      room.banana[v.i] = v.st; return { code, ok: true, relay: { act: 'grow', i: v.i, st: v.st } };
+    }
+    if (room.banana && room.banana[v.i] !== 'r') return { code, ok: false };     // somebody chopped it first (or it is not ripe)
+    if (room.banana) room.banana[v.i] = 'n';
+    return { code, ok: true, relay: { act: 'chop', i: v.i, by: playerId } };
+  }
+  getBanana(code) { const room = this.rooms.get(code); return room && room.banana ? room.banana.join('') : null; }
+  _cartView(room) { const c = room.cart; return { mode: c.mode, by: c.by, x: c.x, z: c.z, r: c.r }; }
+  cartAction(playerId, v) {
+    const code = this.playerRoom.get(playerId);
+    const room = code && this.rooms.get(code);
+    if (!room) return { code: null };
+    const c = room.cart;
+    if (v.act === 'pose') {
+      if (c.by !== playerId || c.mode === 'park') return { code, ok: false, view: this._cartView(room) };
+      Object.assign(c, { x: v.x, z: v.z, r: v.r }); return { code, ok: true, view: this._cartView(room), pose: true };
+    }
+    if (v.act === 'park') {
+      if (c.mode !== 'park' && c.by !== playerId) return { code, ok: false, view: this._cartView(room) };
+      Object.assign(c, { mode: 'park', by: null, x: v.x, z: v.z, r: v.r }); return { code, ok: true, view: this._cartView(room) };
+    }
+    if (c.mode !== 'park' && c.by !== playerId) return { code, ok: false, view: this._cartView(room) };   // somebody else is pulling it
+    Object.assign(c, { mode: v.act === 'hitch' ? 'hitch' : 'pull', by: playerId, x: v.x, z: v.z, r: v.r });
+    return { code, ok: true, view: this._cartView(room) };
+  }
+  getCart(code) { const room = this.rooms.get(code); return room && (room.cart.mode !== 'park' || room.cart.x !== null) ? this._cartView(room) : null; }
+  loadAction(playerId, v) {
+    const code = this.playerRoom.get(playerId);
+    const room = code && this.rooms.get(code);
+    if (!room) return { code: null };
+    const cap = v.tgt === 'cart' ? 6 : 12, n = room.loads[v.tgt] || 0;
+    if (v.act === 'clear') { room.loads[v.tgt] = 0; return { code, ok: true, tgt: v.tgt, n: 0 }; }
+    if (n >= cap) return { code, ok: false, tgt: v.tgt, n };
+    if (!(v.tgt in room.loads) && Object.keys(room.loads).length >= 30) return { code, ok: false, tgt: v.tgt, n: 0 };
+    room.loads[v.tgt] = n + 1; return { code, ok: true, tgt: v.tgt, n: n + 1 };
+  }
+  getLoads(code) { const room = this.rooms.get(code); return room ? Object.entries(room.loads).filter(([, n]) => n > 0).map(([tgt, n]) => ({ tgt, n })) : []; }
   addVehicle(playerId, veh) {   // a family vehicle bought in this room (late joiners get the list)
     const code = this.playerRoom.get(playerId);
     const room = code && this.rooms.get(code);

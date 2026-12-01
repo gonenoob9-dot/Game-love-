@@ -26,6 +26,9 @@ const VillaMP = {
   sendDoor(i, open) { if (!state.socket || !state.connected || !state.room) return false; state.socket.emit('doorToggle', { i, open }); return true; },
   /** Ask another player (id) for a hug / accept their request. */
   sendPot(pot, act) { if (!state.socket || !state.connected || !state.room) return false; state.socket.emit('potAction', { pot, act }); return true; },
+  sendBanana(d) { if (!state.socket || !state.connected || !state.room) return false; state.socket.emit('banana', d); return true; },
+  sendCart(d) { if (!state.socket || !state.connected || !state.room) return false; state.socket.emit('cart', d); return true; },
+  sendLoad(d) { if (!state.socket || !state.connected || !state.room) return false; state.socket.emit('load', d); return true; },
   sendVehBuy(v) { if (!state.socket || !state.connected || !state.room) return false; state.socket.emit('vehBuy', v); return true; },
   sendFridge(open) { if (!state.socket || !state.connected || !state.room) return false; state.socket.emit('fridge', { open: !!open }); return true; },
   sendTable(a) { if (!state.socket || !state.connected || !state.room) return false; state.socket.emit('tableAction', a); return true; },
@@ -93,6 +96,9 @@ function wire(socket) {
   socket.on('potState', d => emitLocal('potState', d));
   socket.on('potStates', d => emitLocal('potStates', d));
   socket.on('fridge', d => emitLocal('fridge', d));
+  socket.on('banana', d => emitLocal('banana', d));
+  socket.on('cart', d => emitLocal('cart', d));
+  socket.on('loadState', d => emitLocal('loadState', d));
   socket.on('vehBought', d => emitLocal('vehBought', d));
   socket.on('vehList', d => emitLocal('vehList', d));
   socket.on('tableState', d => emitLocal('tableState', d));

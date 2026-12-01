@@ -27,6 +27,7 @@ export function startRemoteSync(VillaMP) {
         }
       }
       if (bridge.tickBaby) bridge.tickBaby();
+      if (bridge.setFarmRoom) bridge.setFarmRoom(!!VillaMP.state.room, !!(VillaMP.state.room && VillaMP.state.isHost));   // only the host grows the banana trees
       if (bridge.tickItems) bridge.tickItems();
       if (bridge.getDog) {   // the host simulates the dog and shares it; everybody else just follows
         const hostNow = !!(VillaMP.state.room && VillaMP.state.isHost);
@@ -77,6 +78,9 @@ export function startRemoteSync(VillaMP) {
     bridge.potChanged = (pot, act) => VillaMP.sendPot(pot, act);
     bridge.fridgeChanged = open => VillaMP.sendFridge(open);
     bridge.vehBought = v => VillaMP.sendVehBuy(v);
+    bridge.bananaChanged = d => VillaMP.sendBanana(d);
+    bridge.cartChanged = d => VillaMP.sendCart(d);
+    bridge.loadChanged = d => VillaMP.sendLoad(d);
     bridge.tableChanged = (act, slot, kind) => VillaMP.sendTable(act === 'place' ? { act, slot, kind } : { act, slot });
     bridge.itemChanged = (item, act) => VillaMP.sendItem(item, act);
     bridge.needChanged = (k, on) => VillaMP.sendNeed(k, on);
@@ -89,11 +93,12 @@ export function startRemoteSync(VillaMP) {
   const selfId = () => (VillaMP.state.you && VillaMP.state.you.id) || null;
   const enterRoom = d => { prev = null; pendingHug = requestedHug = null; if (rp) rp.setRoom(d.room.players, d.you.id);
     if (d.isHost && bridge && bridge.getTable) bridge.getTable().forEach(it => VillaMP.sendTable({ act: 'place', slot: it.slot, kind: it.kind }));   // bowls already on the host's table
+    if (d.isHost && bridge && bridge.getBananaStages) VillaMP.sendBanana({ act: 'seed', s: bridge.getBananaStages() });   // the room starts with the host's trees
     if (bridge && bridge.walletEnter) { bridge.walletEnter(); if (d.isHost) VillaMP.sendWallet('init', bridge.walletTotal()); }
     if (bridge && bridge.getHeldItems) bridge.getHeldItems().forEach(k => VillaMP.sendItem(k, 'pick'));   // already carrying the bottle / bear when joining
     if (d.isHost && bridge && bridge.getNeeds) { const n = bridge.getNeeds(); if (n.h) VillaMP.sendNeed('h', true); if (n.p) VillaMP.sendNeed('p', true); }   // the host's baby may already be hungry when the room opens
     };
-  const leaveRoom = () => { prev = null; pendingHug = requestedHug = null; if (bridge && bridge.dogFollow) bridge.dogFollow(false); if (bridge && bridge.setBabyState) bridge.setBabyState(null); if (bridge && bridge.setItemState) bridge.setItemState(null); if (bridge && bridge.setBabyAct) bridge.setBabyAct('feed', false); if (bridge && bridge.setShop) bridge.setShop({ by: null, open: false, c: [] }); shopWasActive = false; if (bridge && bridge.walletLeave) bridge.walletLeave(); if (rp) rp.clear(); };
+  const leaveRoom = () => { prev = null; pendingHug = requestedHug = null; if (bridge && bridge.dogFollow) bridge.dogFollow(false); if (bridge && bridge.setBabyState) bridge.setBabyState(null); if (bridge && bridge.setItemState) bridge.setItemState(null); if (bridge && bridge.setBabyAct) bridge.setBabyAct('feed', false); if (bridge && bridge.setShop) bridge.setShop({ by: null, open: false, c: [] }); shopWasActive = false; if (bridge && bridge.walletLeave) bridge.walletLeave(); if (bridge && bridge.setFarmRoom) bridge.setFarmRoom(false, false); if (rp) rp.clear(); };
   unsubs.push(
     VillaMP.on('roomCreated', enterRoom),
     VillaMP.on('roomJoined', enterRoom),
@@ -105,6 +110,9 @@ export function startRemoteSync(VillaMP) {
     VillaMP.on('babyState', d => { if (bridge && bridge.setBabyState) bridge.setBabyState(d, selfId()); }),
     VillaMP.on('potState', d => { if (bridge && bridge.setPot) bridge.setPot(d); }),
     VillaMP.on('potStates', d => { if (bridge && bridge.setPot && d && Array.isArray(d.pots)) d.pots.forEach(p => bridge.setPot(p, true)); }),
+    VillaMP.on('banana', d => { if (bridge && bridge.setBanana) bridge.setBanana(d); }),
+    VillaMP.on('cart', d => { if (bridge && bridge.setCart) bridge.setCart(d, selfId()); }),
+    VillaMP.on('loadState', d => { if (bridge && bridge.setLoad) bridge.setLoad(d); }),
     VillaMP.on('vehBought', d => { if (bridge && bridge.addSharedVehicle) bridge.addSharedVehicle(d, true); }),
     VillaMP.on('vehList', d => { if (bridge && bridge.addSharedVehicle && d && Array.isArray(d.list)) d.list.forEach(v => bridge.addSharedVehicle(v, false)); }),
     VillaMP.on('fridge', d => { if (bridge && bridge.setFridge) bridge.setFridge(!!(d && d.open)); }),
@@ -138,6 +146,6 @@ export function startRemoteSync(VillaMP) {
     unsubs.forEach(u => u());
     if (rp) rp.clear();
     if (bridge && bridge.frame === onFrame) bridge.frame = null;
-    if (bridge) { bridge.doorChanged = null; bridge.hugState = null; bridge.hugPressed = null; bridge.babyChanged = null; bridge.needChanged = null; bridge.itemChanged = null; bridge.tableChanged = null; bridge.potChanged = null; bridge.vehBought = null; bridge.fridgeChanged = null; bridge.actChanged = null; }
+    if (bridge) { bridge.doorChanged = null; bridge.hugState = null; bridge.hugPressed = null; bridge.babyChanged = null; bridge.needChanged = null; bridge.itemChanged = null; bridge.tableChanged = null; bridge.potChanged = null; bridge.vehBought = null; bridge.bananaChanged = null; bridge.cartChanged = null; bridge.loadChanged = null; bridge.fridgeChanged = null; bridge.actChanged = null; }
   };
 }

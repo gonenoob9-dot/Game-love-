@@ -121,7 +121,36 @@ function validateVehBuy(raw) {
   return { ok: true, veh: v };
 }
 
-const HOLDS = Object.freeze(['rice', 'soup', 'can0', 'can1', 'can2', 'can3', 'can4']);
+const BANANA_TREES = 11;   // banana trees in the yard (index = the order the game builds them)
+const STAGE_RE = /^[nrg]{11}$/;
+/** Banana trees: { act:'seed', s } (host, once) | { act:'grow', i, st:'g'|'r' } (host) | { act:'chop', i } (anybody). */
+function validateBanana(raw) {
+  if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) return { ok: false, reason: 'not-an-object' };
+  const { act, s, i, st } = raw;
+  if (act === 'seed') return typeof s === 'string' && STAGE_RE.test(s) ? { ok: true, act, s } : { ok: false, reason: 'bad-banana' };
+  if (!Number.isInteger(i) || i < 0 || i >= BANANA_TREES) return { ok: false, reason: 'bad-banana' };
+  if (act === 'chop') return { ok: true, act, i };
+  if (act === 'grow' && (st === 'g' || st === 'r')) return { ok: true, act, i, st };
+  return { ok: false, reason: 'bad-banana' };
+}
+/** The hand cart: { act:'take'|'hitch'|'park'|'pose', x, z, r }. */
+function validateCart(raw) {
+  if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) return { ok: false, reason: 'not-an-object' };
+  const { act, x, z, r } = raw;
+  if (!['take', 'hitch', 'park', 'pose'].includes(act) || ![x, z, r].every(isNum)) return { ok: false, reason: 'bad-cart' };
+  if (x < WORLD.minX || x > WORLD.maxX || z < WORLD.minZ || z > WORLD.maxZ) return { ok: false, reason: 'bad-cart' };
+  return { ok: true, act, x: round(x, 2), z: round(z, 2), r: round(Math.atan2(Math.sin(r), Math.cos(r)), 3) };
+}
+/** Banana bunches lying on the cart ('cart') or on a family truck (its uid): { tgt, act:'add'|'clear' }. */
+function validateLoad(raw) {
+  if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) return { ok: false, reason: 'not-an-object' };
+  const { tgt, act } = raw;
+  if (tgt !== 'cart' && !(typeof tgt === 'string' && UID_RE.test(tgt))) return { ok: false, reason: 'bad-load' };
+  if (act !== 'add' && act !== 'clear') return { ok: false, reason: 'bad-load' };
+  return { ok: true, tgt, act };
+}
+
+const HOLDS = Object.freeze(['bunch', 'rice', 'soup', 'can0', 'can1', 'can2', 'can3', 'can4']);
 const TABLE_SLOTS = 6;   // places on the dining table
 /** Dining table: { act: 'place', slot, kind: 'rice'|'soup' } or { act: 'clear', slot }. */
 function validateTable(raw) {
@@ -174,4 +203,4 @@ function validateDoor(raw) {
   return { ok: true, door: { i, open } };
 }
 
-module.exports = { validateState, validateDog, validateBaby, validateNeed, validateItem, validateAct, validateShop, validateWallet, validateTable, validatePot, validateFridge, validateVehBuy, validateDoor, MAX_DOORS, MAX_SEATS, WORLD, ANIMS, CHARS, MAX_SPEED, MAX_OUTFIT };
+module.exports = { validateState, validateDog, validateBaby, validateNeed, validateItem, validateAct, validateShop, validateWallet, validateTable, validatePot, validateFridge, validateBanana, validateCart, validateLoad, validateVehBuy, validateDoor, MAX_DOORS, MAX_SEATS, WORLD, ANIMS, CHARS, MAX_SPEED, MAX_OUTFIT };

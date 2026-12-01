@@ -14,7 +14,7 @@
  * The player id is ALWAYS the socket id taken from the connection — a client can only ever move its own character.
  */
 const { RoomManager, RoomError } = require('./roomManager');
-const { validateState, validateDog, validateBaby, validateNeed, validateItem, validateAct, validateShop, validateWallet, validateTable, validatePot, validateFridge, validateVehBuy, validateDoor, MAX_SPEED } = require('./stateValidator');
+const { validateState, validateDog, validateBaby, validateNeed, validateItem, validateAct, validateShop, validateWallet, validateTable, validatePot, validateFridge, validateBanana, validateCart, validateLoad, validateVehBuy, validateDoor, MAX_SPEED } = require('./stateValidator');
 
 const RATE_WINDOW_MS = 5000;
 const RATE_MAX_EVENTS = 10;       // any room event
@@ -107,6 +107,7 @@ function attachSocketHandlers(io, manager, log = console, options = {}) {
       socket.emit('potStates', { pots: manager.getPots(room.code) });
       if (manager.getFridge(room.code)) socket.emit('fridge', { open: true });
       { const vl = manager.getVehicles(room.code); if (vl.length) socket.emit('vehList', { list: vl }); }
+      { const bn = manager.getBanana(room.code); if (bn) socket.emit('banana', { act: 'reset', s: bn }); const ct = manager.getCart(room.code); if (ct) socket.emit('cart', ct); for (const l of manager.getLoads(room.code)) socket.emit('loadState', l); }
       socket.emit('tableState', { items: manager.getTable(room.code) });
       const walletNow = manager.getWallet(room.code); if (walletNow !== null) socket.emit('wallet', { total: walletNow });
       const shopNow = manager.getShop(room.code); if (shopNow) socket.emit('shopState', shopNow);
@@ -125,6 +126,7 @@ function attachSocketHandlers(io, manager, log = console, options = {}) {
       const channel = roomChannel(res.code);
       socket.leave(channel);
       if (!res.roomDeleted) {
+        if (res.cartReset) io.to(channel).emit('cart', res.cartReset);
         if (res.babyReset) io.to(channel).emit('babyState', res.babyReset);
         if (res.shopReset) io.to(channel).emit('shopState', { by: null, open: false, c: [] });
         for (const item of res.itemsReset || []) io.to(channel).emit('itemState', { item, by: null });
@@ -304,6 +306,35 @@ function attachSocketHandlers(io, manager, log = console, options = {}) {
         if (res.ok) socket.to(roomChannel(res.code)).emit('potState', res.view);
         else socket.emit('potStates', { pots: manager.getPots(res.code) });   // somebody was faster: here is the real state
       } catch (err) { log.error(`[socket ${socket.id}] potAction failed:`, err); }
+    });
+    const farmBucket = { tokens: 12, last: Date.now() }, cartBucket = { tokens: 30, last: Date.now() };
+    const take = (b, cap, perSec) => { const now = Date.now(); b.tokens = Math.min(cap, b.tokens + ((now - b.last) / 1000) * perSec); b.last = now; if (b.tokens < 1) return false; b.tokens -= 1; return true; };
+    socket.on('banana', payload => {
+      try {
+        if (!take(farmBucket, 12, 4)) return;
+        const v = validateBanana(payload); if (!v.ok) return;
+        const res = manager.bananaAction(socket.id, v); if (!res.code) return;
+        if (res.relay) socket.to(roomChannel(res.code)).emit('banana', res.relay);
+        if (res.ok === false) socket.emit('banana', { act: 'reset', s: manager.getBanana(res.code) });   // somebody was faster: here is the real state
+      } catch (err) { log.error(`[socket ${socket.id}] banana failed:`, err); }
+    });
+    socket.on('cart', payload => {
+      try {
+        if (!take(cartBucket, 30, 15)) return;
+        const v = validateCart(payload); if (!v.ok) return;
+        const res = manager.cartAction(socket.id, v); if (!res.code) return;
+        if (res.ok) socket.to(roomChannel(res.code)).emit('cart', res.view);
+        else socket.emit('cart', { ...res.view, reject: true });
+      } catch (err) { log.error(`[socket ${socket.id}] cart failed:`, err); }
+    });
+    socket.on('load', payload => {
+      try {
+        if (!take(farmBucket, 12, 4)) return;
+        const v = validateLoad(payload); if (!v.ok) return;
+        const res = manager.loadAction(socket.id, v); if (!res.code) return;
+        const msg = { tgt: res.tgt, n: res.n };
+        if (res.ok) socket.to(roomChannel(res.code)).emit('loadState', msg); else socket.emit('loadState', { ...msg, reject: true });
+      } catch (err) { log.error(`[socket ${socket.id}] load failed:`, err); }
     });
     const vehBucket = { tokens: 6, last: Date.now() };
     socket.on('vehBuy', payload => {   // a family member bought a vehicle: everybody in the room owns it now
