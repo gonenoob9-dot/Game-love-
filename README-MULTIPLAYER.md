@@ -21,7 +21,7 @@ Env: PORT, MAX_PLAYERS_PER_ROOM (default 8), CORS_ORIGIN (only if the page is ho
 - Dropped connection -> the client reconnects automatically and tries to rejoin the same room code.
 
 ## Not synchronised yet (later phases)
-Driving (a driving player is hidden for others because vehicles are not synced yet), NPCs, dog, baby, shop, held items.
+Bought vehicles (only the starting car and motorbike are synchronised; someone driving a bought one appears hidden), NPCs, dog, baby, shop, held items.
 
 **Hugging (phase 3c):** stand within ~3 m of another player and press ឱប (H). They get a "ចង់ឱប" notice and press ឱបត្រឡប់ within 8 s; the server only relays an accept if a request exists, so nobody can be hugged without agreeing. Untested in a real browser.
 
@@ -35,3 +35,5 @@ Changed: game.js (bridge `window.VillaGame` + 1 line in the frame loop), multipl
 
 ## Phase 3b: sitting / sleeping
 A player sitting on a chair or lying in a bed (F key) is shown in that pose to the others: the playerState update carries `seat` (index in the game's seat list, same on every client) while `anim` is `sit`. The chair/bed is marked taken for others while occupied, and freed when the player stands up, leaves or disconnects. Eating animation at tables is not synced.
+
+**Vehicles (phase 3d):** the starting car and motorbike move for everyone while a player drives them (position, heading, speed, steering; the bike rider is visible, the car driver is hidden). A vehicle someone else is driving cannot be entered. Untested in a real browser.

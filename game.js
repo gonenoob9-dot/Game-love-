@@ -1277,7 +1277,7 @@ const allVeh = () => fleet;
 let driving = false, dv = car;
 const bikeSeat = { type: 'sit', bike: true, x: 0, z: 0, by: 0.28, yaw: 0 };
 const carCircles = v => v.offs.map(o => [v.x + Math.sin(v.h) * o, v.z + Math.cos(v.h) * o]);
-const nearVeh = () => { if (driving || seat || Math.abs(P.y) > 1) return null; let best = null, bd = 1e9; for (const v of allVeh()) { const d = Math.hypot(P.x - v.x, P.z - v.z); if (d < v.near && d < bd) { best = v; bd = d; } } return best; };
+const nearVeh = () => { if (driving || seat || Math.abs(P.y) > 1) return null; let best = null, bd = 1e9; for (const v of allVeh()) { if (v.remoteDrv) continue; const d = Math.hypot(P.x - v.x, P.z - v.z); if (d < v.near && d < bd) { best = v; bd = d; } } return best; };
 function poolExit() { // climb out of the pool when close to the edge
   const dl = P.x + 5, dr = 5 - P.x, dtp = P.z + 16.5, db = -10.5 - P.z, m = Math.min(dl, dr, dtp, db);
   if (m > 0.9) return false;
@@ -1317,7 +1317,7 @@ function carPushPlayer() { // you can't walk through a vehicle
   }
 }
 let prevH = 0;
-function enterCar(v) { v.ai = null; if (aiTask && aiTask.v === v) cancelAiDrive(); dv = v; if (other.mode() === 'follow') other.board(v); driving = true; vx = vz = 0; P.vy = 0; camera.rotation.set(0, v.h + Math.PI, 0); $('speed').classList.add('show'); }
+function enterCar(v) { if (v.remoteDrv) return; v.ai = null; if (aiTask && aiTask.v === v) cancelAiDrive(); dv = v; if (other.mode() === 'follow') other.board(v); driving = true; vx = vz = 0; P.vy = 0; camera.rotation.set(0, v.h + Math.PI, 0); $('speed').classList.add('show'); }
 function exitCar() {
   saveGame();
   other.alight();
@@ -1327,6 +1327,14 @@ function exitCar() {
   eyeY = EYE; vx = vz = 0; camera.rotation.x = 0; camera.position.set(P.x, eyeY, P.z);
 }
 function carStep(v, dt) {
+  if (v.remoteDrv) {   // another player is driving this vehicle: follow what they send instead of simulating
+    v.spin += v.v * dt / v.wr;
+    v.group.position.set(v.x, 0, v.z); v.group.rotation.y = v.h;
+    v.wheels.forEach(w => { w.spin.rotation.x = v.spin; if (w.front) w.pivot.rotation.y = -v.steer; });
+    if (v.wheel) v.wheel.rotation.z = -v.steer * 3;
+    if (v.lean) v.lean.rotation.z += (Math.max(-0.4, Math.min(0.4, v.steer * v.v * 0.06)) - v.lean.rotation.z) * Math.min(1, dt * 5);
+    return;
+  }
   const on = driving && dv === v;
   let f = 0, s = 0, boost = false, brake = false;
   if (on) {
@@ -2668,6 +2676,14 @@ function loop() {
 window.VillaGame = {
   frame: null,   // set by multiplayer/remoteSync.js; called once per rendered frame with dt
   doorChanged: null,   // set by multiplayer/remoteSync.js; called when THIS player opens/closes a door
+  driveVehicle(id, k, p) {   // a remote player drives original vehicle k (0 car, 1 bike): move it for them
+    const v = fleet[k]; if (!v || k > 1 || (driving && dv === v) || (v.remoteDrv && v.remoteDrv !== id)) return false;
+    v.remoteDrv = id; v.ai = null; Object.assign(v, { x: p.x, z: p.z, h: p.h, v: p.v, steer: p.steer });
+    if (!v.bike) return {};
+    const sn = Math.sin(v.h), cs = Math.cos(v.h), sz = v.seatZ ?? 0.3;   // same seat the local rider uses
+    return { seat: { type: 'sit', bike: true, x: v.x - sn * sz, z: v.z - cs * sz, by: v.seatBy ?? 0.28, yaw: v.h - Math.PI, dream: !!v.dream, sport: !!v.sport } };
+  },
+  releaseVehicle(id, k) { const v = fleet[k]; if (v && v.remoteDrv === id) { v.remoteDrv = null; v.v = 0; } },
   hugState: null, hugPressed: null,   // set by multiplayer/remoteSync.js (hug another player: ask -> they accept)
   toast: msg => toast(msg),
   busy: () => !!(hug || driving || seat || swimming),
@@ -2689,7 +2705,7 @@ window.VillaGame = {
   },
   getLocalState() {   // read-only snapshot of the character this player controls
     const k = me === boy ? 'boy' : 'girl';
-    return { x: P.x, y: P.y, z: P.z, yaw: camera.rotation.y, vx, vz, onGround: P.on, swim: swimming, seated: !!seat, seatIndex: seat ? spots.indexOf(seat) : -1, hugAng: hug ? hug.ang : null, driving: !!driving, char: k, outfit: outfitNow[k] ?? (save.outfit?.[k] || 0) };
+    return { x: P.x, y: P.y, z: P.z, yaw: camera.rotation.y, vx, vz, onGround: P.on, swim: swimming, seated: !!seat, seatIndex: seat ? spots.indexOf(seat) : -1, hugAng: hug ? hug.ang : null, driving: !!driving, veh: driving && dv.key <= 1 ? dv.key : -1, vh: driving ? dv.h : 0, vv: driving ? dv.v : 0, vs: driving ? dv.steer : 0, char: k, outfit: outfitNow[k] ?? (save.outfit?.[k] || 0) };
   },
   createAvatar(kind, outfit, name) {   // a remote player's body: same models + same puppet/rig animation as the local characters, driven only by network data
     const list = OUTFITS[kind] ? OUTFITS[kind].list() : [], m = list[outfit] || list[0] || null;
