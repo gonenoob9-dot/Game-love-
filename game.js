@@ -2321,7 +2321,7 @@ function startFeed() {
 }
 function endFeed(ok) {
   if (!feed) return; feed.hs.forEach(([h]) => h.removeFromParent()); feed = null;
-  if (ok) { baby.hungry = false; baby.nextH = 80 + Math.random() * 120; bottle.state = 'home'; bottle.model.visible = true; toast('😊 កូនឆ្អែតហើយ! ដបត្រឡប់ទៅផ្ទះបាយវិញ'); }
+  if (ok) { baby.hungry = false; baby.nextH = 80 + Math.random() * 120; if (window.VillaGame && window.VillaGame.needChanged) window.VillaGame.needChanged('h', false); bottle.state = 'home'; bottle.model.visible = true; toast('😊 កូនឆ្អែតហើយ! ដបត្រឡប់ទៅផ្ទះបាយវិញ'); }
   else { bottle.state = 'held'; toast('🍼 ឈប់បៅ'); }
   refreshHeld();
 }
@@ -2342,7 +2342,7 @@ function startPlay() {
 }
 function endPlay(ok) {
   if (!play) return; play.bs.forEach(b => b.removeFromParent()); play = null;
-  if (ok) { baby.wantP = false; baby.nextP = 60 + Math.random() * 120; bear.state = 'home'; bear.model.visible = true; toast('😄 កូនសប្បាយហើយ! តុក្កតាត្រឡប់ទៅលើតុវិញ'); }
+  if (ok) { baby.wantP = false; baby.nextP = 60 + Math.random() * 120; if (window.VillaGame && window.VillaGame.needChanged) window.VillaGame.needChanged('p', false); bear.state = 'home'; bear.model.visible = true; toast('😄 កូនសប្បាយហើយ! តុក្កតាត្រឡប់ទៅលើតុវិញ'); }
   else { bear.state = 'held'; toast('🧸 ឈប់លេង'); }
   refreshHeld();
 }
@@ -2369,8 +2369,8 @@ addEventListener('keydown', e => { if (e.code === 'KeyL' && running) bottleActio
 function babyStep(dt) {
   baby.t += dt; const t = baby.t;
   // random hunger
-  if (!baby.hungry && !feed && !play) { baby.nextH -= dt; if (baby.nextH <= 0) { baby.hungry = true; baby.cryT = 4; toast('👶 កូនឃ្លានទឹកដោះគោហើយ! 🍼 (ដបនៅលើតុក្នុងផ្ទះបាយ)'); } }
-  if (!baby.hungry && !feed && !play && !baby.wantP) { baby.nextP -= dt; if (baby.nextP <= 0) { baby.wantP = true; toast('👶 កូនចង់លេងតុក្កតា! 🧸 (នៅលើតុឈើក្បែរគ្រែ)'); } }
+  if (!baby.hungry && !feed && !play && !dogNet.follow) { baby.nextH -= dt; if (baby.nextH <= 0) { baby.hungry = true; baby.cryT = 4; if (window.VillaGame && window.VillaGame.needChanged) window.VillaGame.needChanged('h', true); toast('👶 កូនឃ្លានទឹកដោះគោហើយ! 🍼 (ដបនៅលើតុក្នុងផ្ទះបាយ)'); } }
+  if (!baby.hungry && !feed && !play && !baby.wantP && !dogNet.follow) { baby.nextP -= dt; if (baby.nextP <= 0) { baby.wantP = true; if (window.VillaGame && window.VillaGame.needChanged) window.VillaGame.needChanged('p', true); toast('👶 កូនចង់លេងតុក្កតា! 🧸 (នៅលើតុឈើក្បែរគ្រែ)'); } }
   const bp = baby.state === 'bed' ? baby.grp.group.position : P;
   cryUpdate(baby.hungry && !feed, Math.hypot(P.x - bp.x, (P.y - bp.y) * 1.5, P.z - bp.z));
   if (feed) {
@@ -2711,7 +2711,17 @@ function loop() {
 window.VillaGame = {
   frame: null,   // set by multiplayer/remoteSync.js; called once per rendered frame with dt
   doorChanged: null,   // set by multiplayer/remoteSync.js; called when THIS player opens/closes a door
-  babyChanged: null,
+  babyChanged: null, needChanged: null,
+  getNeeds: () => ({ h: baby.hungry, p: baby.wantP }),
+  setBabyNeed(k, on, silent) {   // the room's word: the baby got hungry / wants to play, or somebody satisfied it
+    if (k === 'h') {
+      if (on && !baby.hungry) { baby.hungry = true; baby.cryT = 4; if (!silent) toast('👶 កូនឃ្លានទឹកដោះគោហើយ! 🍼 (ដបនៅលើតុក្នុងផ្ទះបាយ)'); }
+      else if (!on && baby.hungry) { baby.hungry = false; baby.nextH = 80 + Math.random() * 120; if (feed) endFeed(false); if (!silent) toast('😊 មានគេឱ្យកូនបៅរួចហើយ'); }
+    } else if (k === 'p') {
+      if (on && !baby.wantP) { baby.wantP = true; if (!silent) toast('👶 កូនចង់លេងតុក្កតា! 🧸 (នៅលើតុឈើក្បែរគ្រែ)'); }
+      else if (!on && baby.wantP) { baby.wantP = false; baby.nextP = 60 + Math.random() * 120; if (play) endPlay(false); if (!silent) toast('😄 មានគេលេងជាមួយកូនរួចហើយ'); }
+    }
+  },
   tickBaby() {   // keep the baby in the carrier's arms (their avatar may be created or replaced at any time)
     if (!babyNet.holder || !this.getRemoteAvatar) return;
     const av = this.getRemoteAvatar(babyNet.holder);

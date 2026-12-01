@@ -92,7 +92,7 @@ class RoomManager {
     }
     const code = this._generateCode();
     const player = { id: playerId, name: RoomManager.sanitizeName(name, playerId), joinedAt: Date.now(), state: null };
-    const room = { code, hostId: playerId, createdAt: Date.now(), players: new Map([[playerId, player]]), dirty: new Set(), doors: new Set(), dog: null, baby: null };
+    const room = { code, hostId: playerId, createdAt: Date.now(), players: new Map([[playerId, player]]), dirty: new Set(), doors: new Set(), dog: null, baby: null, needs: { h: 0, p: 0 } };
     this.rooms.set(code, room);
     this.playerRoom.set(playerId, code);
     return { room: this._snapshot(room), player: { id: player.id, name: player.name } };
@@ -198,6 +198,18 @@ class RoomManager {
     }
     return { ok: true, code, baby: room.baby };
   }
+  /** Baby gets hungry / wants to play (only the host decides WHEN), or is satisfied (anybody can do that). @returns {string|null} room code if the change is accepted */
+  setNeed(playerId, k, on) {
+    const code = this.playerRoom.get(playerId);
+    const room = code && this.rooms.get(code);
+    if (!room) return null;
+    if (on && room.hostId !== playerId) return null;
+    const v = on ? 1 : 0;
+    if (room.needs[k] === v) return null;   // nothing changed: nothing to tell the others
+    room.needs[k] = v;
+    return code;
+  }
+  getNeeds(code) { const room = this.rooms.get(code); return room ? { ...room.needs } : null; }
   getBaby(code) { const room = this.rooms.get(code); return room ? room.baby : null; }
   getDog(code) { const room = this.rooms.get(code); return room ? room.dog : null; }
 

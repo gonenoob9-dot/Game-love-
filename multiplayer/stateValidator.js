@@ -60,6 +60,13 @@ function validateDog(raw) {
   return { ok: true, dog: { x: round(x, 2), z: round(z, 2), yaw: round(Math.atan2(Math.sin(yaw), Math.cos(yaw)), 3), sp: round(Math.max(0, Math.min(3, sp)), 2), sl: sl ? 1 : 0, sn: sn ? 1 : 0 } };
 }
 
+/** Baby needs: { k: 'h' (hungry) | 'p' (wants to play), on: boolean }. */
+function validateNeed(raw) {
+  if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) return { ok: false, reason: 'not-an-object' };
+  if ((raw.k !== 'h' && raw.k !== 'p') || typeof raw.on !== 'boolean') return { ok: false, reason: 'bad-need' };
+  return { ok: true, k: raw.k, on: raw.on };
+}
+
 const MAX_BEDS = 100;   // bed ids are indexes into the game's cribs + beds list
 /** Baby actions: { act: 'pick' } or { act: 'place', bed: index }. */
 function validateBaby(raw) {
@@ -82,4 +89,4 @@ function validateDoor(raw) {
   return { ok: true, door: { i, open } };
 }
 
-module.exports = { validateState, validateDog, validateBaby, validateDoor, MAX_DOORS, MAX_SEATS, WORLD, ANIMS, CHARS, MAX_SPEED, MAX_OUTFIT };
+module.exports = { validateState, validateDog, validateBaby, validateNeed, validateDoor, MAX_DOORS, MAX_SEATS, WORLD, ANIMS, CHARS, MAX_SPEED, MAX_OUTFIT };

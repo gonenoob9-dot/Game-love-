@@ -14,7 +14,7 @@
  * The player id is ALWAYS the socket id taken from the connection — a client can only ever move its own character.
  */
 const { RoomManager, RoomError } = require('./roomManager');
-const { validateState, validateDog, validateBaby, validateDoor, MAX_SPEED } = require('./stateValidator');
+const { validateState, validateDog, validateBaby, validateNeed, validateDoor, MAX_SPEED } = require('./stateValidator');
 
 const RATE_WINDOW_MS = 5000;
 const RATE_MAX_EVENTS = 10;       // any room event
@@ -104,6 +104,7 @@ function attachSocketHandlers(io, manager, log = console, options = {}) {
       socket.emit('roomJoined', { room, you: player, isHost: room.hostId === socket.id });
       const others = manager.getStatesExcept(room.code, socket.id);   // where everyone already is
       if (others.length) socket.emit('playerStates', { code: room.code, states: others });
+      socket.emit('babyNeeds', manager.getNeeds(room.code));
       const babyNow = manager.getBaby(room.code); if (babyNow) socket.emit('babyState', babyNow);
       const dogNow = manager.getDog(room.code); if (dogNow) socket.emit('dogState', dogNow);
       const openDoors = manager.getOpenDoors(room.code);   // doors already opened by the others
@@ -186,6 +187,20 @@ function attachSocketHandlers(io, manager, log = console, options = {}) {
         else if (res.baby) socket.emit('babyState', { ...res.baby, reject: true });   // tell the sender what is really going on
         else socket.emit('babyState', { st: 'bed', bed: -1, by: null, reject: true });
       } catch (err) { log.error(`[socket ${socket.id}] babyAction failed:`, err); }
+    });
+
+    const bucket7 = { tokens: 6, last: Date.now() };
+    socket.on('babyNeed', payload => {
+      try {
+        const now = Date.now();
+        bucket7.tokens = Math.min(6, bucket7.tokens + ((now - bucket7.last) / 1000) * 2);
+        bucket7.last = now;
+        if (bucket7.tokens < 1) return;
+        bucket7.tokens -= 1;
+        const v = validateNeed(payload); if (!v.ok) return;
+        const code = manager.setNeed(socket.id, v.k, v.on); if (!code) return;
+        socket.to(roomChannel(code)).emit('babyNeed', { k: v.k, on: v.on });
+      } catch (err) { log.error(`[socket ${socket.id}] babyNeed failed:`, err); }
     });
 
     /* ---- Phase 3f: the dog (only the room host may move it) ---- */
