@@ -21,7 +21,10 @@ Env: PORT, MAX_PLAYERS_PER_ROOM (default 8), CORS_ORIGIN (only if the page is ho
 - Dropped connection -> the client reconnects automatically and tries to rejoin the same room code.
 
 ## Not synchronised yet (later phases)
-Sitting/sleeping poses, driving (a driving player is hidden for others because vehicles are not synced yet), hugging, doors, NPCs, held items.
+Sitting/sleeping poses, driving (a driving player is hidden for others because vehicles are not synced yet), hugging, NPCs, dog, baby, shop, held items.
+
+## Phase 3a: doors
+Doors opened/closed by a player (E key) are sent to the room (`doorToggle` -> `doorState`); players who join later receive the doors that are already open (`doorStates`). Doors moved by NPCs stay local. Door ids are the order the doors are built in game.js, so every player must run the same game version.
 
 ## Files
 New in Phase 2: multiplayer/stateValidator.js, netState.mjs, remotePlayers.mjs, remoteSync.js, test/multiplayerSync.test.js,

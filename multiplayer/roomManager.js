@@ -92,7 +92,7 @@ class RoomManager {
     }
     const code = this._generateCode();
     const player = { id: playerId, name: RoomManager.sanitizeName(name, playerId), joinedAt: Date.now(), state: null };
-    const room = { code, hostId: playerId, createdAt: Date.now(), players: new Map([[playerId, player]]), dirty: new Set() };
+    const room = { code, hostId: playerId, createdAt: Date.now(), players: new Map([[playerId, player]]), dirty: new Set(), doors: new Set() };
     this.rooms.set(code, room);
     this.playerRoom.set(playerId, code);
     return { room: this._snapshot(room), player: { id: player.id, name: player.name } };
@@ -159,6 +159,21 @@ class RoomManager {
     room.dirty.add(playerId);
     this.dirtyRooms.add(code);
     return code;
+  }
+
+  /** Records a door being opened/closed by a player. @returns {string|null} room code, or null if the player is in no room */
+  setDoor(playerId, index, open) {
+    const code = this.playerRoom.get(playerId);
+    const room = code && this.rooms.get(code);
+    if (!room) return null;
+    if (open) room.doors.add(index); else room.doors.delete(index);
+    return code;
+  }
+
+  /** Indices of all doors currently open in the room (sorted), for players who join later. */
+  getOpenDoors(code) {
+    const room = this.rooms.get(code);
+    return room ? Array.from(room.doors).sort((a, b) => a - b) : [];
   }
 
   /** The player's last accepted state (internal copy incl. timestamp), or null. */

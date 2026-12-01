@@ -22,6 +22,8 @@ const VillaMP = {
   joinRoom(code, name) { lastName = name || ''; return send('joinRoom', { code, name }); },
   leaveRoom() { rejoinCode = null; return send('leaveRoom'); },
   /** Movement updates: volatile = dropped (not queued) if the connection is slow, so old positions never pile up. */
+  /** A door was opened/closed by this player (reliable, low frequency). */
+  sendDoor(i, open) { if (!state.socket || !state.connected || !state.room) return false; state.socket.emit('doorToggle', { i, open }); return true; },
   sendState(s) { if (!state.socket || !state.connected || !state.room) return false; state.socket.volatile.emit('playerState', s); return true; },
 };
 window.VillaMP = VillaMP;
@@ -63,7 +65,9 @@ function wire(socket) {
   socket.on('roomJoined', d => { state.room = d.room; state.you = d.you; state.isHost = !!d.isHost; state.lastError = null; render(); emitLocal('roomJoined', d); });
   socket.on('playerJoined', d => { if (state.room) state.room = d.room; render(); emitLocal('playerJoined', d); });
   socket.on('playerLeft', d => { if (state.room) { state.room = d.room; state.isHost = d.room.hostId === socket.id; } render(); emitLocal('playerLeft', d); });
-  socket.on('playerStates', d => emitLocal('playerStates', d));   // high frequency: no re-render
+  socket.on('playerStates', d => emitLocal('playerStates', d));
+  socket.on('doorState', d => emitLocal('doorState', d));
+  socket.on('doorStates', d => emitLocal('doorStates', d));   // high frequency: no re-render
   socket.on('roomLeft', () => { resetRoom(); render(); emitLocal('roomLeft'); });
   socket.on('roomError', d => { state.lastError = d.message; render(); emitLocal('roomError', d); });
 }

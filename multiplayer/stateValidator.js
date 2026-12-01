@@ -35,4 +35,15 @@ function validateState(raw) {
   };
 }
 
-module.exports = { validateState, WORLD, ANIMS, CHARS, MAX_SPEED, MAX_OUTFIT };
+const MAX_DOORS = 500;   // the villa has far fewer; this only bounds what a client may make the server remember
+
+/** Door toggle sent by a player: { i: door index, open: boolean }. */
+function validateDoor(raw) {
+  if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) return { ok: false, reason: 'not-an-object' };
+  const { i, open } = raw;
+  if (!Number.isInteger(i) || i < 0 || i >= MAX_DOORS) return { ok: false, reason: 'bad-index' };
+  if (typeof open !== 'boolean') return { ok: false, reason: 'bad-open' };
+  return { ok: true, door: { i, open } };
+}
+
+module.exports = { validateState, validateDoor, MAX_DOORS, WORLD, ANIMS, CHARS, MAX_SPEED, MAX_OUTFIT };

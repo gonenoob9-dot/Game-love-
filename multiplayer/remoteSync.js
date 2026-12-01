@@ -6,7 +6,7 @@ import { RemotePlayers } from './remotePlayers.mjs';
 import { buildNetState, shouldSend, SEND_INTERVAL_MS } from './netState.mjs';
 
 export function startRemoteSync(VillaMP) {
-  let rp = null, bridge = null, prev = null, acc = 0, lastSendAt = 0;
+  let rp = null, bridge = null, prev = null, acc = 0, lastSendAt = 0, pendingDoors = [];
   const unsubs = [];
 
   function onFrame(dt) {
@@ -32,6 +32,8 @@ export function startRemoteSync(VillaMP) {
     const st = VillaMP.state;
     if (st.room && st.you) rp.setRoom(st.room.players, st.you.id);   // joined the room before the game finished loading
     bridge.frame = onFrame;
+    bridge.doorChanged = (i, open) => VillaMP.sendDoor(i, open);   // our own door actions go to the room
+    pendingDoors.forEach(i => bridge.setDoor(i, true)); pendingDoors = [];
   }
 
   const enterRoom = d => { prev = null; if (rp) rp.setRoom(d.room.players, d.you.id); };
@@ -42,6 +44,8 @@ export function startRemoteSync(VillaMP) {
     VillaMP.on('playerJoined', d => { if (rp) rp.addPlayer(d.player); }),
     VillaMP.on('playerLeft', d => { if (rp) rp.removePlayer(d.player.id); }),
     VillaMP.on('playerStates', d => { if (rp) rp.onStates(d.states); }),
+    VillaMP.on('doorState', d => { if (bridge) bridge.setDoor(d.i, d.open); }),
+    VillaMP.on('doorStates', d => { if (!Array.isArray(d.open)) return; if (bridge) d.open.forEach(i => bridge.setDoor(i, true)); else pendingDoors = d.open.slice(0, 500); }),
     VillaMP.on('roomLeft', leaveRoom),
     VillaMP.on('disconnected', leaveRoom),
   );
@@ -53,5 +57,6 @@ export function startRemoteSync(VillaMP) {
     unsubs.forEach(u => u());
     if (rp) rp.clear();
     if (bridge && bridge.frame === onFrame) bridge.frame = null;
+    if (bridge) bridge.doorChanged = null;
   };
 }

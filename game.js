@@ -2547,6 +2547,7 @@ function interact() {
   const d = nearestDoor(); if (!d) return;
   if (d.open && Math.hypot(P.x - d.pos.x, P.z - d.pos.z) < 0.9) return; // don't close on the player
   d.open = !d.open;
+  if (window.VillaGame && window.VillaGame.doorChanged) window.VillaGame.doorChanged(doors.indexOf(d), d.open);   // multiplayer: tell the room
 }
 
 /* ================= MAIN LOOP ================= */
@@ -2663,6 +2664,12 @@ function loop() {
 /* ---- Multiplayer bridge (Phase 2): the only things multiplayer/ code may touch. Nothing here changes single-player behaviour. ---- */
 window.VillaGame = {
   frame: null,   // set by multiplayer/remoteSync.js; called once per rendered frame with dt
+  doorChanged: null,   // set by multiplayer/remoteSync.js; called when THIS player opens/closes a door
+  setDoor(i, open) {   // a door changed by another player
+    const d = doors[i]; if (!d) return;
+    if (!open && Math.hypot(P.x - d.pos.x, P.z - d.pos.z) < 0.9) return;   // same rule as locally: never close a door on someone standing in it
+    d.open = !!open;
+  },
   getLocalState() {   // read-only snapshot of the character this player controls
     const k = me === boy ? 'boy' : 'girl';
     return { x: P.x, y: P.y, z: P.z, yaw: camera.rotation.y, vx, vz, onGround: P.on, swim: swimming, seated: !!seat, driving: !!driving, char: k, outfit: outfitNow[k] ?? (save.outfit?.[k] || 0) };
