@@ -1815,10 +1815,10 @@ const CATALOG = {
 };
 const CAR_SLOTS = [[15.6, 4.6], [20.4, 4.6], [15.6, 9.8], [20.4, 9.8], [15.6, 17.6], [20.4, 17.6]];      // neat rows in the home parking lot (between the painted lines)
 const BIKE_SLOTS = [[14.2, 13.2], [15.8, 13.2], [17.4, 13.2], [19.0, 13.2], [20.6, 13.2], [22.2, 13.2]];
-function addVeh(kind, col, n, model) {   // a bought vehicle (n = how many of this kind we already have -> its parking spot)
+function addVeh(kind, col, n, model, uid) {   // a bought vehicle (n = how many of this kind we already have -> its parking spot)
   const slots = kind === 'car' ? CAR_SLOTS : BIKE_SLOTS, s = slots[n % slots.length];
   const tk = kind === 'car' && model === 'raptor', dr = kind === 'bike' && model === 'dream' && !!HONDA, sp = kind === 'bike' && model === 'bmw' && !!BMW;
-  const v = { ...(tk ? buildTruckModel(col, true) : kind === 'car' ? buildCarModel(col) : buildBikeModel(col, model, true)), x: s[0], z: s[1], h: 0, v: 0, steer: 0, spin: 0, ...(tk ? TRUCK_CFG : kind === 'car' ? CAR_CFG : dr ? DREAM_CFG : sp ? BMW_CFG : BIKE_CFG), slot: s, active: true, key: fleet.length, truck: tk, load: [], vinfo: { k: kind, c: col, m: model || '' } };
+  const v = { ...(tk ? buildTruckModel(col, true) : kind === 'car' ? buildCarModel(col) : buildBikeModel(col, model, true)), x: s[0], z: s[1], h: 0, v: 0, steer: 0, spin: 0, ...(tk ? TRUCK_CFG : kind === 'car' ? CAR_CFG : dr ? DREAM_CFG : sp ? BMW_CFG : BIKE_CFG), slot: s, active: true, key: fleet.length, truck: tk, load: [], vinfo: { k: kind, c: col, m: model || '', u: uid || '' } };
   fleet.push(v); return v;
 }
 const ghosts = new Map();   // vehicles other players drive that we do not own (built from their description, never part of our own fleet / save)
@@ -1835,7 +1835,7 @@ function ghostVeh(id, d) {
 }
 function dropGhost(id) { const g = ghosts.get(id); if (!g) return; scene.remove(g.group); ghosts.delete(id); }
 if (!save.fleet) { save.fleet = []; if (save.carB != null) save.fleet.push({ kind: 'car', col: save.carB }); if (save.bikeB != null) save.fleet.push({ kind: 'bike', col: save.bikeB }); }
-save.fleet.forEach(f => addVeh(f.kind, f.col, fleet.filter(v => !!v.bike === (f.kind === 'bike')).length, f.model));     // vehicles bought earlier
+save.fleet.forEach(f => addVeh(f.kind, f.col, fleet.filter(v => !!v.bike === (f.kind === 'bike')).length, f.model, f.uid));     // vehicles bought earlier
 // every time the game starts, ALL our vehicles (the originals and every one we bought) line up in the parking lot, wherever we left them
 { let ci = 0, bi = 0; fleet.forEach(v => { const s = v.bike ? BIKE_SLOTS[bi++ % BIKE_SLOTS.length] : CAR_SLOTS[ci++ % CAR_SLOTS.length]; v.slot = s; Object.assign(v, { x: s[0], z: s[1], h: 0, v: 0, steer: 0 }); }); }
 { let sf = null; try { sf = JSON.parse(localStorage.getItem(FUEL_KEY) || 'null'); } catch (e) {} if (!Array.isArray(sf)) sf = save.fuel;
@@ -1843,8 +1843,10 @@ save.fleet.forEach(f => addVeh(f.kind, f.col, fleet.filter(v => !!v.bike === (f.
 function deliver(kind, col, model) {   // the new vehicle appears at the shop; the one we rode there goes back home
   const same = fleet.filter(v => !!v.bike === (kind === 'bike'));
   const oldV = same.reduce((b, v) => Math.hypot(P.x - v.x, P.z - v.z) < Math.hypot(P.x - b.x, P.z - b.z) ? v : b, same[0]);
-  const newV = addVeh(kind, col, same.length, model);
-  save.fleet.push({ kind, col, model });
+  const uid = Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-6);
+  const newV = addVeh(kind, col, same.length, model, uid);
+  save.fleet.push({ kind, col, model, uid });
+  if (window.VillaGame && window.VillaGame.vehBought) { try { window.VillaGame.vehBought({ uid, kind, col, ...(model ? { model } : {}) }); } catch (e) { /* offline */ } }   // family play: everybody in the room owns it too
   Object.assign(newV, { x: -142.2, z: kind === 'car' ? -57 : -66.5, h: 0, v: 0, steer: 0 });
   Object.assign(oldV, { x: oldV.slot[0], z: oldV.slot[1], h: 0, v: 0, steer: 0 });
   return newV;
@@ -2878,6 +2880,14 @@ window.VillaGame = {
   driveVehicle(id, k, p) {   // a remote player drives original vehicle k (0 car, 1 bike), or k = 2: one they bought (a ghost built from their description)
     if (k === 2) {
       if (!p || (p.kind !== 'car' && p.kind !== 'bike') || !Number.isInteger(p.col)) return false;
+      const own = p.uid && fleet.find(f => f.vinfo && f.vinfo.u === p.uid);   // a family vehicle we own too: move the real one, no ghost
+      if (own) {
+        if ((driving && dv === own) || (own.remoteDrv && own.remoteDrv !== id)) return false;
+        own.remoteDrv = id; own.ai = null; Object.assign(own, { x: p.x, z: p.z, h: p.h, v: p.v, steer: p.steer });
+        if (!own.bike) return {};
+        const sn = Math.sin(own.h), cs = Math.cos(own.h), sz = own.seatZ ?? 0.3;
+        return { seat: { type: 'sit', bike: true, x: own.x - sn * sz, z: own.z - cs * sz, by: own.seatBy ?? 0.28, yaw: own.h - Math.PI, dream: !!own.dream, sport: !!own.sport } };
+      }
       const g = ghostVeh(id, p); g.remoteDrv = id; Object.assign(g, { x: p.x, z: p.z, h: p.h, v: p.v, steer: p.steer });
       if (!g.bike) return {};
       const sn = Math.sin(g.h), cs = Math.cos(g.h), sz = g.seatZ ?? 0.3;
@@ -2894,7 +2904,19 @@ window.VillaGame = {
     return v.bike ? { seat: rideSeatFor(v) } : {};
   },
   unrideVehicle(id, k) { const v = fleet[k]; if (v && v.rider === id) v.rider = null; },
-  releaseVehicle(id, k) { if (k === 2) { dropGhost(id); return; } const v = fleet[k]; if (v && v.remoteDrv === id) { v.remoteDrv = null; v.v = 0; } },
+  releaseVehicle(id, k) { if (k === 2) { dropGhost(id); for (const f of fleet) if (f.remoteDrv === id) { f.remoteDrv = null; f.v = 0; } return; } const v = fleet[k]; if (v && v.remoteDrv === id) { v.remoteDrv = null; v.v = 0; } },
+  vehBought: null,   // set by multiplayer/remoteSync.js: tells the room about a vehicle we just bought
+  addSharedVehicle(d, announce) {   // a family member bought a vehicle: it is ours too (kept in our own save)
+    if (!d || typeof d.uid !== 'string' || (d.kind !== 'car' && d.kind !== 'bike') || !Number.isInteger(d.col)) return false;
+    if (fleet.some(v => v.vinfo && v.vinfo.u === d.uid)) return false;
+    const model = d.model || '', same = fleet.filter(v => !!v.bike === (d.kind === 'bike'));
+    const nv = addVeh(d.kind, d.col, same.length, model, d.uid);
+    if (!save.fleet) save.fleet = [];
+    save.fleet.push({ kind: d.kind, col: d.col, model: model || undefined, uid: d.uid });
+    nv.fuel = 1; saveGame();
+    if (announce) toast('🚗 គ្រួសារទិញយានថ្មី — វាជារបស់យើងទាំងអស់គ្នា (នៅចំណតផ្ទះ)');
+    return true;
+  },
   hugState: null, hugPressed: null,   // set by multiplayer/remoteSync.js (hug another player: ask -> they accept)
   toast: msg => toast(msg),
   busy: () => !!(hug || driving || riding || seat || swimming),

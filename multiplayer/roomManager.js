@@ -94,7 +94,7 @@ class RoomManager {
     }
     const code = this._generateCode();
     const player = { id: playerId, name: RoomManager.sanitizeName(name, playerId), joinedAt: Date.now(), state: null };
-    const room = { code, hostId: playerId, createdAt: Date.now(), players: new Map([[playerId, player]]), dirty: new Set(), doors: new Set(), dog: null, baby: null, needs: { h: 0, p: 0 }, items: { bottle: null, bear: null }, shop: null, money: null, table: {}, pots: [{ state: 'idle', left: 0, at: 0 }, { state: 'idle', left: 0, at: 0 }], fridge: false };
+    const room = { code, hostId: playerId, createdAt: Date.now(), players: new Map([[playerId, player]]), dirty: new Set(), doors: new Set(), dog: null, baby: null, needs: { h: 0, p: 0 }, items: { bottle: null, bear: null }, shop: null, money: null, table: {}, pots: [{ state: 'idle', left: 0, at: 0 }, { state: 'idle', left: 0, at: 0 }], fridge: false, vehicles: [] };
     this.rooms.set(code, room);
     this.playerRoom.set(playerId, code);
     return { room: this._snapshot(room), player: { id: player.id, name: player.name } };
@@ -288,6 +288,15 @@ class RoomManager {
     if (!room) return null;
     room.fridge = open; return code;
   }
+  addVehicle(playerId, veh) {   // a family vehicle bought in this room (late joiners get the list)
+    const code = this.playerRoom.get(playerId);
+    const room = code && this.rooms.get(code);
+    if (!room) return null;
+    if (room.vehicles.some(v => v.uid === veh.uid)) return { code, dup: true };
+    if (room.vehicles.length >= 30) return { code, full: true };
+    room.vehicles.push(veh); return { code };
+  }
+  getVehicles(code) { const room = this.rooms.get(code); return room ? room.vehicles.slice() : []; }
   getFridge(code) { const room = this.rooms.get(code); return !!(room && room.fridge); }
   getShop(code) { const room = this.rooms.get(code); return room ? room.shop : null; }
   getItems(code) { const room = this.rooms.get(code); return room ? { ...room.items } : null; }
@@ -315,7 +324,7 @@ class RoomManager {
     if (typeof st.hugAng === 'number') out.hugAng = st.hugAng;
     if (typeof st.hold === 'string') out.hold = st.hold;
     if (st.eat === true) out.eat = true;
-    if (Number.isInteger(st.veh)) { out.veh = st.veh; if (typeof st.vh === 'number') { out.vh = st.vh; out.vv = st.vv; out.vs = st.vs; } if (st.veh === 2 && st.vk) { out.vk = st.vk; out.vc = st.vc; if (st.vm) out.vm = st.vm; } }
+    if (Number.isInteger(st.veh)) { out.veh = st.veh; if (typeof st.vh === 'number') { out.vh = st.vh; out.vv = st.vv; out.vs = st.vs; } if (st.veh === 2 && st.vk) { out.vk = st.vk; out.vc = st.vc; if (st.vm) out.vm = st.vm; if (st.vu) out.vu = st.vu; } }
     if (st.tp) out.tp = true;
     return out;
   }

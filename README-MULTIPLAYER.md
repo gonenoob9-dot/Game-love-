@@ -61,3 +61,6 @@ A player sitting on a chair or lying in a bed (F key) is shown in that pose to t
 
 ## Phase 3o: bought vehicles
 When a player drives a vehicle they bought, their state carries `veh: 2` plus its kind (`car`/`bike`), colour and optional model (`raptor`/`dream`/`bmw`). The server validates the description (`vk`, `vc`, `vm`); other clients build a "ghost" vehicle from it (never part of their own fleet or save), move it with the driver, and remove it when the driver gets out or leaves. Ghosts have no collision for the local player yet and cannot take passengers. Untested in a real browser.
+
+## Phase 3p: family vehicles
+A vehicle bought in a room (`vehBuy`: uid, kind, colour, model) is relayed to the others (`vehBought`) and kept by the server for late joiners (`vehList`, max 30). Every client adds it to its own fleet **and its own save** (deduplicated by uid), so it stays theirs after leaving the room. Driving a family vehicle sends its uid; others move their own copy (no ghost) and cannot enter it while it is being driven. Fuel is per player. Vehicles bought before this version, or while alone, are not shared retroactively. Untested in a real browser.

@@ -16,7 +16,7 @@ const round = (v, d) => { const k = 10 ** d; return Math.round(v * k) / k; };
 /** @returns {{ok:true,state:object}|{ok:false,reason:string}} */
 function validateState(raw) {
   if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) return { ok: false, reason: 'not-an-object' };
-  const { x, y, z, yaw, anim, char, outfit, seat, hugAng, veh, vh, vv, vs, hold, eat, vk, vc, vm } = raw;   // destructure only the whitelisted fields
+  const { x, y, z, yaw, anim, char, outfit, seat, hugAng, veh, vh, vv, vs, hold, eat, vk, vc, vm, vu } = raw;   // destructure only the whitelisted fields
   if (!isNum(x) || !isNum(y) || !isNum(z) || !isNum(yaw)) return { ok: false, reason: 'bad-number' };
   if (x < WORLD.minX || x > WORLD.maxX || z < WORLD.minZ || z > WORLD.maxZ || y < WORLD.minY || y > WORLD.maxY) {
     return { ok: false, reason: 'out-of-bounds' };
@@ -50,6 +50,7 @@ function validateState(raw) {
       if (!BOUGHT_KINDS.includes(vk) || !Number.isInteger(vc) || vc < 0 || vc > 0xffffff) return { ok: false, reason: 'bad-vehicle' };
       if (vm !== undefined && vm !== null && vm !== '' && !BOUGHT_MODELS.includes(vm)) return { ok: false, reason: 'bad-vehicle' };
       out.state.vk = vk; out.state.vc = vc; if (vm) out.state.vm = vm;
+      if (typeof vu === 'string' && UID_RE.test(vu)) out.state.vu = vu;   // the shared family vehicle it is (everybody owns the same uid)
     }
     out.state.veh = veh; out.state.vh = round(Math.atan2(Math.sin(vh), Math.cos(vh)), 3);
     out.state.vv = round(Math.max(-40, Math.min(40, vv)), 2); out.state.vs = round(Math.max(-1.5, Math.min(1.5, vs)), 3);
@@ -106,6 +107,16 @@ function validateFridge(raw) {
   return { ok: true, open: raw.open };
 }
 
+/** A vehicle bought by a family member: { uid, kind: 'car'|'bike', col, model? } - shared with the whole room. */
+function validateVehBuy(raw) {
+  if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) return { ok: false, reason: 'not-an-object' };
+  const { uid, kind, col, model } = raw;
+  if (typeof uid !== 'string' || !UID_RE.test(uid) || !BOUGHT_KINDS.includes(kind) || !Number.isInteger(col) || col < 0 || col > 0xffffff) return { ok: false, reason: 'bad-vehicle' };
+  if (model !== undefined && model !== null && model !== '' && !BOUGHT_MODELS.includes(model)) return { ok: false, reason: 'bad-vehicle' };
+  const v = { uid, kind, col }; if (model) v.model = model;
+  return { ok: true, veh: v };
+}
+
 const HOLDS = Object.freeze(['rice', 'soup', 'can0', 'can1', 'can2', 'can3', 'can4']);
 const TABLE_SLOTS = 6;   // places on the dining table
 /** Dining table: { act: 'place', slot, kind: 'rice'|'soup' } or { act: 'clear', slot }. */
@@ -144,6 +155,7 @@ function validateBaby(raw) {
 
 const BOUGHT_KINDS = Object.freeze(['car', 'bike']);
 const BOUGHT_MODELS = Object.freeze(['raptor', 'dream', 'bmw']);
+const UID_RE = /^[A-Za-z0-9]{6,24}$/;
 const VEHICLES = 2;     // synchronised vehicles: 0 = car, 1 = motorbike (the two every player owns)
 const MAX_SEATS = 500;   // seat ids are indexes into the game's seat list
 const MAX_DOORS = 500;   // the villa has far fewer; this only bounds what a client may make the server remember
@@ -157,4 +169,4 @@ function validateDoor(raw) {
   return { ok: true, door: { i, open } };
 }
 
-module.exports = { validateState, validateDog, validateBaby, validateNeed, validateItem, validateAct, validateShop, validateWallet, validateTable, validatePot, validateFridge, validateDoor, MAX_DOORS, MAX_SEATS, WORLD, ANIMS, CHARS, MAX_SPEED, MAX_OUTFIT };
+module.exports = { validateState, validateDog, validateBaby, validateNeed, validateItem, validateAct, validateShop, validateWallet, validateTable, validatePot, validateFridge, validateVehBuy, validateDoor, MAX_DOORS, MAX_SEATS, WORLD, ANIMS, CHARS, MAX_SPEED, MAX_OUTFIT };

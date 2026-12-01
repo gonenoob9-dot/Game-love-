@@ -14,7 +14,7 @@
  * The player id is ALWAYS the socket id taken from the connection — a client can only ever move its own character.
  */
 const { RoomManager, RoomError } = require('./roomManager');
-const { validateState, validateDog, validateBaby, validateNeed, validateItem, validateAct, validateShop, validateWallet, validateTable, validatePot, validateFridge, validateDoor, MAX_SPEED } = require('./stateValidator');
+const { validateState, validateDog, validateBaby, validateNeed, validateItem, validateAct, validateShop, validateWallet, validateTable, validatePot, validateFridge, validateVehBuy, validateDoor, MAX_SPEED } = require('./stateValidator');
 
 const RATE_WINDOW_MS = 5000;
 const RATE_MAX_EVENTS = 10;       // any room event
@@ -106,6 +106,7 @@ function attachSocketHandlers(io, manager, log = console, options = {}) {
       if (others.length) socket.emit('playerStates', { code: room.code, states: others });
       socket.emit('potStates', { pots: manager.getPots(room.code) });
       if (manager.getFridge(room.code)) socket.emit('fridge', { open: true });
+      { const vl = manager.getVehicles(room.code); if (vl.length) socket.emit('vehList', { list: vl }); }
       socket.emit('tableState', { items: manager.getTable(room.code) });
       const walletNow = manager.getWallet(room.code); if (walletNow !== null) socket.emit('wallet', { total: walletNow });
       const shopNow = manager.getShop(room.code); if (shopNow) socket.emit('shopState', shopNow);
@@ -303,6 +304,16 @@ function attachSocketHandlers(io, manager, log = console, options = {}) {
         if (res.ok) socket.to(roomChannel(res.code)).emit('potState', res.view);
         else socket.emit('potStates', { pots: manager.getPots(res.code) });   // somebody was faster: here is the real state
       } catch (err) { log.error(`[socket ${socket.id}] potAction failed:`, err); }
+    });
+    const vehBucket = { tokens: 6, last: Date.now() };
+    socket.on('vehBuy', payload => {   // a family member bought a vehicle: everybody in the room owns it now
+      try {
+        const now = Date.now(); vehBucket.tokens = Math.min(6, vehBucket.tokens + ((now - vehBucket.last) / 1000) * 0.2); vehBucket.last = now;
+        if (vehBucket.tokens < 1) return; vehBucket.tokens -= 1;
+        const v = validateVehBuy(payload); if (!v.ok) return;
+        const res = manager.addVehicle(socket.id, v.veh); if (!res || !res.code || res.dup || res.full) return;
+        socket.to(roomChannel(res.code)).emit('vehBought', v.veh);
+      } catch (err) { log.error(`[socket ${socket.id}] vehBuy failed:`, err); }
     });
     socket.on('fridge', payload => {
       try {
