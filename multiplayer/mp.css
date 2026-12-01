@@ -1,0 +1,17 @@
+/* Online (private room) panel — lives inside the start menu */
+#mpPanel{width:min(420px,92vw);padding:12px 14px;border:1px solid rgba(255,255,255,.18);border-radius:14px;background:rgba(255,255,255,.06);font-size:14px;text-align:left}
+#mpPanel h3{margin:0 0 8px;font-size:15px;font-weight:700;color:#ffd98a;display:flex;align-items:center;gap:8px}
+#mpDot{width:10px;height:10px;border-radius:50%;background:#888;display:inline-block}
+#mpDot.on{background:#4cd964}#mpDot.off{background:#ff5a5a}
+#mpStatus{font-weight:400;opacity:.75;font-size:12px}
+#mpPanel .mprow{display:flex;gap:8px;margin-top:8px}
+#mpPanel input{flex:1;min-width:0;padding:9px 10px;border-radius:8px;border:1px solid rgba(255,255,255,.25);background:rgba(0,0,0,.35);color:#fff;font-size:15px}
+#mpCode{text-transform:uppercase;letter-spacing:3px;text-align:center}
+#mpPanel button{padding:9px 14px;border:0;border-radius:8px;background:#ffd98a;color:#1a1d24;font-weight:700;font-size:14px;cursor:pointer}
+#mpPanel button:disabled{opacity:.45;cursor:not-allowed}
+#mpPanel button.sec{background:rgba(255,255,255,.15);color:#fff}
+#mpRoom{margin-top:10px}
+#mpRoomCode{font-size:26px;font-weight:800;letter-spacing:6px;color:#ffd98a}
+#mpPlayers{margin:6px 0 0;padding:0;list-style:none;opacity:.9}
+#mpPlayers li{padding:2px 0}
+#mpError{margin-top:8px;color:#ff8a8a;min-height:1em;font-size:13px}

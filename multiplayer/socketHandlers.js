@@ -1,0 +1,153 @@
+'use strict';
+/**
+ * Socket.IO event wiring for private rooms (Phase 1: lobby only).
+ * Takes `io` as a parameter so it can be tested with a fake io/socket.
+ *
+ * Client -> server : createRoom, joinRoom, leaveRoom
+ * Server -> client : roomCreated, roomJoined, roomError, playerJoined, playerLeft,
+ *                    roomLeft (small extra: confirms to the leaver that they left)
+ *
+ * Phase 2 (movement sync):
+ * Client -> server : playerState {x,y,z,yaw,anim,char,outfit}   (~15/s, volatile)
+ * Server -> client : playerStates {code, states:[{id,...}]}      (batched per room, ~15/s, only to that room)
+ * The player id is ALWAYS the socket id taken from the connection — a client can only ever move its own character.
+ */
+const { RoomManager, RoomError } = require('./roomManager');
+const { validateState, MAX_SPEED } = require('./stateValidator');
+
+const RATE_WINDOW_MS = 5000;
+const RATE_MAX_EVENTS = 10;       // any room event
+const FAIL_MAX = 8;               // bad join attempts per window (anti code-guessing)
+const FAIL_BLOCK_MS = 30000;
+
+const roomChannel = code => `room:${code}`;
+
+const STATE_BUCKET_CAP = 40;       // burst allowance for playerState messages
+const STATE_REFILL_PER_S = 30;     // sustained limit (clients send ~15/s)
+const DEFAULT_TICK_MS = 66;        // ~15 batches per second
+
+function attachSocketHandlers(io, manager, log = console, options = {}) {
+  const tickMs = options.tickMs === undefined ? DEFAULT_TICK_MS : options.tickMs;
+
+  /** Sends every room's pending movement updates as ONE message per room. */
+  function flush() {
+    for (const { code, states } of manager.drainDirty()) {
+      io.to(roomChannel(code)).emit('playerStates', { code, states });
+    }
+  }
+  const timer = tickMs > 0 ? setInterval(() => { try { flush(); } catch (e) { log.error('flush failed:', e); } }, tickMs) : null;
+  if (timer && timer.unref) timer.unref();   // never keeps the process alive on its own
+
+  io.on('connection', socket => {
+    const bucket = { start: Date.now(), count: 0, fails: 0, blockedUntil: 0 };
+
+    /** Returns true if the event may proceed. */
+    function allow(isJoin) {
+      const now = Date.now();
+      if (now < bucket.blockedUntil) {
+        fail('RATE_LIMITED', 'Too many attempts, wait a moment.');
+        return false;
+      }
+      if (now - bucket.start > RATE_WINDOW_MS) { bucket.start = now; bucket.count = 0; bucket.fails = 0; }
+      if (++bucket.count > RATE_MAX_EVENTS) {
+        fail('RATE_LIMITED', 'Too many requests, slow down.');
+        return false;
+      }
+      return true;
+    }
+    function fail(code, message, event) {
+      socket.emit('roomError', { code, message, event: event || null });
+    }
+    function handle(eventName, fn) {
+      socket.on(eventName, payload => {
+        try {
+          if (!allow(eventName === 'joinRoom')) return;
+          fn(payload);
+        } catch (err) {
+          if (err instanceof RoomError) {
+            if (eventName === 'joinRoom' && ++bucket.fails > FAIL_MAX) bucket.blockedUntil = Date.now() + FAIL_BLOCK_MS;
+            fail(err.code, err.message, eventName);
+          } else {
+            log.error(`[socket ${socket.id}] ${eventName} failed:`, err);
+            fail('INTERNAL_ERROR', 'Something went wrong on the server.', eventName);
+          }
+        }
+      });
+    }
+    /** Payload must be absent or a plain object. */
+    function asObject(payload) {
+      if (payload === undefined || payload === null) return {};
+      if (typeof payload !== 'object' || Array.isArray(payload)) {
+        throw new RoomError('INVALID_PAYLOAD', 'Malformed request.');
+      }
+      return payload;
+    }
+
+    handle('createRoom', payload => {
+      const { name } = asObject(payload);
+      const { room, player } = manager.createRoom(socket.id, name);
+      socket.join(roomChannel(room.code));
+      socket.emit('roomCreated', { room, you: player, isHost: true });
+    });
+
+    handle('joinRoom', payload => {
+      const { code, name } = asObject(payload);
+      const { room, player } = manager.joinRoom(code, socket.id, name);
+      const channel = roomChannel(room.code);
+      socket.join(channel);
+      socket.emit('roomJoined', { room, you: player, isHost: room.hostId === socket.id });
+      const others = manager.getStatesExcept(room.code, socket.id);   // where everyone already is
+      if (others.length) socket.emit('playerStates', { code: room.code, states: others });
+      socket.to(channel).emit('playerJoined', { code: room.code, player: { id: player.id, name: player.name }, room });
+    });
+
+    function leave(notifySelf) {
+      const res = manager.leaveRoom(socket.id);
+      if (!res) return false;
+      const channel = roomChannel(res.code);
+      socket.leave(channel);
+      if (!res.roomDeleted) {
+        io.to(channel).emit('playerLeft', { code: res.code, player: res.player, newHostId: res.newHostId, room: res.room });
+      }
+      if (notifySelf) socket.emit('roomLeft', { code: res.code });
+      return true;
+    }
+
+    handle('leaveRoom', () => {
+      if (!leave(true)) throw new RoomError('NOT_IN_ROOM', 'You are not in a room.');
+    });
+
+    /* ---- Phase 2: movement ---- */
+    const bucket2 = { tokens: STATE_BUCKET_CAP, last: Date.now() };
+    socket.on('playerState', payload => {
+      try {
+        const now = Date.now();
+        bucket2.tokens = Math.min(STATE_BUCKET_CAP, bucket2.tokens + ((now - bucket2.last) / 1000) * STATE_REFILL_PER_S);
+        bucket2.last = now;
+        if (bucket2.tokens < 1) return;          // flooding: silently drop
+        bucket2.tokens -= 1;
+        if (!manager.getRoomCodeOf(socket.id)) return;   // not in a room: nothing to sync
+        const v = validateState(payload);
+        if (!v.ok) return;                        // invalid data never reaches other players
+        const prev = manager.getPlayerState(socket.id);
+        let tp = false;
+        if (prev) {
+          const dist = Math.hypot(v.state.x - prev.x, v.state.y - prev.y, v.state.z - prev.z);
+          tp = dist / Math.max((now - prev.at) / 1000, 0.05) > MAX_SPEED;
+        }
+        manager.setPlayerState(socket.id, v.state, { tp });
+      } catch (err) {
+        log.error(`[socket ${socket.id}] playerState failed:`, err);
+      }
+    });
+
+    socket.on('disconnect', () => {
+      try { leave(false); } catch (err) { log.error(`[socket ${socket.id}] disconnect cleanup failed:`, err); }
+    });
+    socket.on('error', err => log.error(`[socket ${socket.id}] error:`, err));
+  });
+
+  return { flush, stop() { if (timer) clearInterval(timer); } };
+}
+
+module.exports = { attachSocketHandlers, roomChannel, RoomManager };

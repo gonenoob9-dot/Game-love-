@@ -1,0 +1,94 @@
+// Manages the 3D characters of the OTHER players in the room.
+// All Three.js specifics live behind `bridge` (provided by game.js as window.VillaGame), so this class is unit-testable without a browser.
+//
+// bridge.createAvatar(kind, outfit, name) -> character  (has .group, .drive(dt, d))
+// bridge.disposeAvatar(character)         -> removes it from the scene and frees its GPU resources
+import { SnapshotBuffer } from './netState.mjs';
+
+const MAX_REMOTE = 7;   // 8 players per room, one of them is us
+
+export class RemotePlayers {
+  constructor({ bridge, now = () => performance.now(), interpDelayMs = 120, log = console } = {}) {
+    this.bridge = bridge; this.now = now; this.delay = interpDelayMs; this.log = log;
+    this.selfId = null;
+    this.roster = new Map();    // id -> name   (who is really in our room)
+    this.remotes = new Map();   // id -> entry
+  }
+  get count() { return this.remotes.size; }
+  get avatarCount() { let n = 0; for (const e of this.remotes.values()) if (e.avatar) n++; return n; }
+
+  /** Called on roomCreated / roomJoined: replace the roster with the room's players. */
+  setRoom(players, selfId) {
+    this.clear();
+    this.selfId = selfId;
+    for (const p of players) if (p.id !== selfId) this.roster.set(p.id, p.name);
+  }
+  addPlayer(p) { if (p.id !== this.selfId && this.roster.size < MAX_REMOTE) this.roster.set(p.id, p.name); }
+  removePlayer(id) {
+    this.roster.delete(id);
+    const e = this.remotes.get(id);
+    if (e) { this._destroy(e); this.remotes.delete(id); }
+  }
+  /** Leave the room / lost connection: remove every remote character. */
+  clear() {
+    for (const e of this.remotes.values()) this._destroy(e);
+    this.remotes.clear(); this.roster.clear(); this.selfId = null;
+  }
+
+  /** Called with each `playerStates` batch from the server. */
+  onStates(states) {
+    if (!Array.isArray(states)) return;
+    const t = this.now();
+    for (const s of states) {
+      if (!s || typeof s.id !== 'string' || s.id === this.selfId || !this.roster.has(s.id)) continue;   // only people in OUR room
+      if (![s.x, s.y, s.z, s.yaw].every(Number.isFinite)) continue;
+      let e = this.remotes.get(s.id);
+      if (!e) {
+        if (this.remotes.size >= MAX_REMOTE) continue;
+        e = { id: s.id, name: this.roster.get(s.id), avatar: null, char: null, outfit: null, buf: new SnapshotBuffer(), last: null, vx: 0, vz: 0, anim: 'idle', failed: false };
+        this.remotes.set(s.id, e);
+      }
+      if (e.char !== s.char || e.outfit !== s.outfit) this._build(e, s);   // first state, or the player switched character / outfit
+      e.buf.push(t, s);
+    }
+  }
+
+  _build(e, s) {
+    if (e.avatar) { this.bridge.disposeAvatar(e.avatar); e.avatar = null; }   // never two characters for one player
+    e.char = s.char; e.outfit = s.outfit; e.last = null; e.failed = false;
+    try {
+      e.avatar = this.bridge.createAvatar(s.char, s.outfit, e.name);
+      if (e.avatar && e.avatar.group) e.avatar.group.visible = false;   // shown on its first update, at the right place
+    } catch (err) { e.failed = true; e.avatar = null; this.log.error('[remote] could not create character', err); }
+  }
+
+  _destroy(e) {
+    if (e.avatar) { try { this.bridge.disposeAvatar(e.avatar); } catch (err) { this.log.error('[remote] dispose failed', err); } e.avatar = null; }
+    e.buf.clear();
+  }
+
+  /** Per rendered frame: move + animate every remote character. */
+  update(dt) {
+    const rt = this.now() - this.delay;
+    const k = 1 - Math.exp(-dt * 15);
+    for (const e of this.remotes.values()) {
+      if (!e.avatar) continue;
+      const s = e.buf.sample(rt);
+      if (!s) continue;
+      let vx = 0, vz = 0;
+      if (e.last && dt > 0) {
+        vx = (s.x - e.last.x) / dt; vz = (s.z - e.last.z) / dt;
+        if (Math.hypot(vx, vz) > 40) vx = vz = 0;   // snapped (teleport): not a real speed
+      }
+      e.vx += (vx - e.vx) * k; e.vz += (vz - e.vz) * k;
+      e.last = s; e.anim = s.anim;
+      const idle = s.anim === 'idle' || s.anim === 'sit';
+      const hide = s.anim === 'drive';   // vehicles are not synchronised yet (a later phase), so don't leave a body standing in mid-air
+      if (e.avatar.group) e.avatar.group.visible = !hide;
+      e.avatar.drive(dt, {
+        x: s.x, y: s.y, z: s.z, vx: idle ? 0 : e.vx, vz: idle ? 0 : e.vz, yaw: s.yaw,
+        seat: null, swim: s.anim === 'swim', swimY: s.y + 1.25, eating: false, hug: null,
+      });
+    }
+  }
+}

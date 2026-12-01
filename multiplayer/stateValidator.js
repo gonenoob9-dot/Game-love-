@@ -1,0 +1,38 @@
+'use strict';
+/**
+ * Server-side validation of a player's movement update.
+ * Never trusts the client: every field is type-checked, range-checked and
+ * rebuilt into a fresh object, so unknown fields (e.g. a spoofed "id") are dropped.
+ */
+const WORLD = { minX: -260, maxX: 200, minZ: -140, maxZ: 150, minY: -10, maxY: 60 };   // game clamps to x -230..175, z -110..125; margin on top
+const ANIMS = Object.freeze(['idle', 'walk', 'run', 'jump', 'swim', 'sit', 'drive']);
+const CHARS = Object.freeze(['girl', 'boy']);
+const MAX_OUTFIT = 2;
+const MAX_SPEED = 70;   // m/s — faster than this between two updates is treated as a teleport (character switch etc.): clients snap instead of gliding
+
+const isNum = v => typeof v === 'number' && Number.isFinite(v);
+const round = (v, d) => { const k = 10 ** d; return Math.round(v * k) / k; };
+
+/** @returns {{ok:true,state:object}|{ok:false,reason:string}} */
+function validateState(raw) {
+  if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) return { ok: false, reason: 'not-an-object' };
+  const { x, y, z, yaw, anim, char, outfit } = raw;   // destructure only the whitelisted fields
+  if (!isNum(x) || !isNum(y) || !isNum(z) || !isNum(yaw)) return { ok: false, reason: 'bad-number' };
+  if (x < WORLD.minX || x > WORLD.maxX || z < WORLD.minZ || z > WORLD.maxZ || y < WORLD.minY || y > WORLD.maxY) {
+    return { ok: false, reason: 'out-of-bounds' };
+  }
+  if (typeof anim !== 'string' || !ANIMS.includes(anim)) return { ok: false, reason: 'bad-anim' };
+  if (typeof char !== 'string' || !CHARS.includes(char)) return { ok: false, reason: 'bad-char' };
+  const o = outfit === undefined ? 0 : outfit;
+  if (!Number.isInteger(o) || o < 0 || o > MAX_OUTFIT) return { ok: false, reason: 'bad-outfit' };
+  return {
+    ok: true,
+    state: {
+      x: round(x, 2), y: round(y, 2), z: round(z, 2),
+      yaw: round(Math.atan2(Math.sin(yaw), Math.cos(yaw)), 3),   // normalised to (-π, π]
+      anim, char, outfit: o,
+    },
+  };
+}
+
+module.exports = { validateState, WORLD, ANIMS, CHARS, MAX_SPEED, MAX_OUTFIT };
