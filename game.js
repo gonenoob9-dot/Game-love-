@@ -2467,6 +2467,7 @@ function babyStep(dt) {
     B.crying = cry; if (B.sync) B.sync(dt);
   };
   if (baby.state === 'bed') anim(baby.grp); else { anim(baby.tp); anim(baby.fp); baby.grp.group.visible = false; }
+  if (babyNet.holder && babyNet.clone && babyNet.clone.group.parent) anim(babyNet.clone);   // the baby in somebody else's arms moves / cries / waves too
   const nb = nearBaby(), bd = bedForBaby(), show = nb || !!bd;
   babyBtn.classList.toggle('show', show);
   if (show) babyBtn.textContent = (nb ? '👶 បីកូន' : bd.type === 'crib' ? '🛏 ដាក់កូនក្នុងគ្រែតូច' : '🛏 ដាក់កូនលើគ្រែ') + (mobile ? '' : ' [K]');
