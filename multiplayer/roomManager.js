@@ -186,6 +186,7 @@ class RoomManager {
 
   static _publicState(id, st) {
     const out = { id, x: st.x, y: st.y, z: st.z, yaw: st.yaw, anim: st.anim, char: st.char, outfit: st.outfit };
+    if (Number.isInteger(st.seat)) out.seat = st.seat;
     if (st.tp) out.tp = true;
     return out;
   }

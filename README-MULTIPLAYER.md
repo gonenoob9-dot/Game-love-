@@ -21,7 +21,7 @@ Env: PORT, MAX_PLAYERS_PER_ROOM (default 8), CORS_ORIGIN (only if the page is ho
 - Dropped connection -> the client reconnects automatically and tries to rejoin the same room code.
 
 ## Not synchronised yet (later phases)
-Sitting/sleeping poses, driving (a driving player is hidden for others because vehicles are not synced yet), hugging, NPCs, dog, baby, shop, held items.
+Driving (a driving player is hidden for others because vehicles are not synced yet), hugging (the hug button needs an AI partner that no longer exists), NPCs, dog, baby, shop, held items.
 
 ## Phase 3a: doors
 Doors opened/closed by a player (E key) are sent to the room (`doorToggle` -> `doorState`); players who join later receive the doors that are already open (`doorStates`). Doors moved by NPCs stay local. Door ids are the order the doors are built in game.js, so every player must run the same game version.
@@ -30,3 +30,6 @@ Doors opened/closed by a player (E key) are sent to the room (`doorToggle` -> `d
 New in Phase 2: multiplayer/stateValidator.js, netState.mjs, remotePlayers.mjs, remoteSync.js, test/multiplayerSync.test.js,
 test/clientSync.test.js, test/realSocket.test.js, test/helpers/fakeIO.js.
 Changed: game.js (bridge `window.VillaGame` + 1 line in the frame loop), multiplayer/roomManager.js, socketHandlers.js, mpClient.js, server.js, package.json.
+
+## Phase 3b: sitting / sleeping
+A player sitting on a chair or lying in a bed (F key) is shown in that pose to the others: the playerState update carries `seat` (index in the game's seat list, same on every client) while `anim` is `sit`. The chair/bed is marked taken for others while occupied, and freed when the player stands up, leaves or disconnects. Eating animation at tables is not synced.

@@ -2665,6 +2665,9 @@ function loop() {
 window.VillaGame = {
   frame: null,   // set by multiplayer/remoteSync.js; called once per rendered frame with dt
   doorChanged: null,   // set by multiplayer/remoteSync.js; called when THIS player opens/closes a door
+  getSeat(i) { return spots[i] || null; },   // the chair/bed object a remote player sits on (same list on every client)
+  markSeat(i, id) { const s = spots[i]; if (s && !s.taken) s.taken = 'remote:' + id; },   // nobody (player or NPC) sits in a chair that is taken
+  freeSeat(i, id) { const s = spots[i]; if (s && s.taken === 'remote:' + id) s.taken = null; },
   setDoor(i, open) {   // a door changed by another player
     const d = doors[i]; if (!d) return;
     if (!open && Math.hypot(P.x - d.pos.x, P.z - d.pos.z) < 0.9) return;   // same rule as locally: never close a door on someone standing in it
@@ -2672,7 +2675,7 @@ window.VillaGame = {
   },
   getLocalState() {   // read-only snapshot of the character this player controls
     const k = me === boy ? 'boy' : 'girl';
-    return { x: P.x, y: P.y, z: P.z, yaw: camera.rotation.y, vx, vz, onGround: P.on, swim: swimming, seated: !!seat, driving: !!driving, char: k, outfit: outfitNow[k] ?? (save.outfit?.[k] || 0) };
+    return { x: P.x, y: P.y, z: P.z, yaw: camera.rotation.y, vx, vz, onGround: P.on, swim: swimming, seated: !!seat, seatIndex: seat ? spots.indexOf(seat) : -1, driving: !!driving, char: k, outfit: outfitNow[k] ?? (save.outfit?.[k] || 0) };
   },
   createAvatar(kind, outfit, name) {   // a remote player's body: same models + same puppet/rig animation as the local characters, driven only by network data
     const list = OUTFITS[kind] ? OUTFITS[kind].list() : [], m = list[outfit] || list[0] || null;

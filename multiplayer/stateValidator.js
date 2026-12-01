@@ -16,7 +16,7 @@ const round = (v, d) => { const k = 10 ** d; return Math.round(v * k) / k; };
 /** @returns {{ok:true,state:object}|{ok:false,reason:string}} */
 function validateState(raw) {
   if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) return { ok: false, reason: 'not-an-object' };
-  const { x, y, z, yaw, anim, char, outfit } = raw;   // destructure only the whitelisted fields
+  const { x, y, z, yaw, anim, char, outfit, seat } = raw;   // destructure only the whitelisted fields
   if (!isNum(x) || !isNum(y) || !isNum(z) || !isNum(yaw)) return { ok: false, reason: 'bad-number' };
   if (x < WORLD.minX || x > WORLD.maxX || z < WORLD.minZ || z > WORLD.maxZ || y < WORLD.minY || y > WORLD.maxY) {
     return { ok: false, reason: 'out-of-bounds' };
@@ -25,7 +25,8 @@ function validateState(raw) {
   if (typeof char !== 'string' || !CHARS.includes(char)) return { ok: false, reason: 'bad-char' };
   const o = outfit === undefined ? 0 : outfit;
   if (!Number.isInteger(o) || o < 0 || o > MAX_OUTFIT) return { ok: false, reason: 'bad-outfit' };
-  return {
+  if (seat !== undefined && seat !== null && seat !== -1 && (!Number.isInteger(seat) || seat < 0 || seat >= MAX_SEATS)) return { ok: false, reason: 'bad-seat' };
+  const out = {
     ok: true,
     state: {
       x: round(x, 2), y: round(y, 2), z: round(z, 2),
@@ -33,8 +34,11 @@ function validateState(raw) {
       anim, char, outfit: o,
     },
   };
+  if (anim === 'sit' && Number.isInteger(seat) && seat >= 0) out.state.seat = seat;   // which chair/bed (index in the game's seat list); only meaningful while sitting
+  return out;
 }
 
+const MAX_SEATS = 500;   // seat ids are indexes into the game's seat list
 const MAX_DOORS = 500;   // the villa has far fewer; this only bounds what a client may make the server remember
 
 /** Door toggle sent by a player: { i: door index, open: boolean }. */
@@ -46,4 +50,4 @@ function validateDoor(raw) {
   return { ok: true, door: { i, open } };
 }
 
-module.exports = { validateState, validateDoor, MAX_DOORS, WORLD, ANIMS, CHARS, MAX_SPEED, MAX_OUTFIT };
+module.exports = { validateState, validateDoor, MAX_DOORS, MAX_SEATS, WORLD, ANIMS, CHARS, MAX_SPEED, MAX_OUTFIT };
