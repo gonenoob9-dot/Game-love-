@@ -25,6 +25,7 @@ const roomChannel = code => `room:${code}`;
 
 const STATE_BUCKET_CAP = 40;       // burst allowance for playerState messages
 const STATE_REFILL_PER_S = 30;     // sustained limit (clients send ~15/s)
+const HUG_TTL_MS = 10000;          // an accept is only valid this long after the request
 const DEFAULT_TICK_MS = 66;        // ~15 batches per second
 
 function attachSocketHandlers(io, manager, log = console, options = {}) {
@@ -38,6 +39,10 @@ function attachSocketHandlers(io, manager, log = console, options = {}) {
   }
   const timer = tickMs > 0 ? setInterval(() => { try { flush(); } catch (e) { log.error('flush failed:', e); } }, tickMs) : null;
   if (timer && timer.unref) timer.unref();   // never keeps the process alive on its own
+
+  /** Outstanding hug requests: "from>to" -> expiry time. Pruned on every request and on disconnect. */
+  const hugReqs = new Map();
+  const pruneHugs = now => { for (const [k, exp] of hugReqs) if (exp <= now) hugReqs.delete(k); };
 
   io.on('connection', socket => {
     const bucket = { start: Date.now(), count: 0, fails: 0, blockedUntil: 0 };
@@ -163,7 +168,45 @@ function attachSocketHandlers(io, manager, log = console, options = {}) {
       }
     });
 
+    /* ---- Phase 3c: hugging another player (both must agree) ---- */
+    const bucket4 = { tokens: 5, last: Date.now() };
+    const hugAllowed = () => {
+      const now = Date.now();
+      bucket4.tokens = Math.min(5, bucket4.tokens + ((now - bucket4.last) / 1000) * 1);
+      bucket4.last = now;
+      if (bucket4.tokens < 1) return false;
+      bucket4.tokens -= 1; return true;
+    };
+    /** `to` must be ANOTHER player in the sender's own room. */
+    const partnerOf = payload => {
+      const to = payload && typeof payload === 'object' && !Array.isArray(payload) ? payload.to : null;
+      if (typeof to !== 'string' || to === socket.id || to.length > 64) return null;
+      const code = manager.getRoomCodeOf(socket.id);
+      return code && manager.getRoomCodeOf(to) === code ? to : null;
+    };
+    socket.on('hugRequest', payload => {
+      try {
+        if (!hugAllowed()) return;
+        const to = partnerOf(payload); if (!to) return;
+        const now = Date.now(); pruneHugs(now);
+        hugReqs.set(`${socket.id}>${to}`, now + HUG_TTL_MS);
+        io.to(to).emit('hugRequest', { from: socket.id });
+      } catch (err) { log.error(`[socket ${socket.id}] hugRequest failed:`, err); }
+    });
+    socket.on('hugAccept', payload => {
+      try {
+        if (!hugAllowed()) return;
+        const to = partnerOf(payload); if (!to) return;          // `to` = the player who asked
+        const key = `${to}>${socket.id}`, now = Date.now();
+        const exp = hugReqs.get(key);
+        if (!exp || exp <= now) { hugReqs.delete(key); return; } // nobody asked (or too late): cannot force a hug on anyone
+        hugReqs.delete(key);
+        io.to(to).emit('hugAccepted', { from: socket.id });
+      } catch (err) { log.error(`[socket ${socket.id}] hugAccept failed:`, err); }
+    });
+
     socket.on('disconnect', () => {
+      for (const k of hugReqs.keys()) { const [a, b] = k.split('>'); if (a === socket.id || b === socket.id) hugReqs.delete(k); }
       try { leave(false); } catch (err) { log.error(`[socket ${socket.id}] disconnect cleanup failed:`, err); }
     });
     socket.on('error', err => log.error(`[socket ${socket.id}] error:`, err));

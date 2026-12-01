@@ -45,7 +45,7 @@ export class RemotePlayers {
       let e = this.remotes.get(s.id);
       if (!e) {
         if (this.remotes.size >= MAX_REMOTE) continue;
-        e = { id: s.id, name: this.roster.get(s.id), avatar: null, char: null, outfit: null, buf: new SnapshotBuffer(), last: null, vx: 0, vz: 0, anim: 'idle', failed: false, seatIdx: -1 };
+        e = { id: s.id, name: this.roster.get(s.id), avatar: null, char: null, outfit: null, buf: new SnapshotBuffer(), last: null, vx: 0, vz: 0, anim: 'idle', failed: false, seatIdx: -1, hugT: 0 };
         this.remotes.set(s.id, e);
       }
       if (e.char !== s.char || e.outfit !== s.outfit) this._build(e, s);   // first state, or the player switched character / outfit
@@ -66,6 +66,20 @@ export class RemotePlayers {
     this._setSeat(e, -1);   // free the chair/bed this player was using
     if (e.avatar) { try { this.bridge.disposeAvatar(e.avatar); } catch (err) { this.log.error('[remote] dispose failed', err); } e.avatar = null; }
     e.buf.clear();
+  }
+
+  /** Where a remote player currently is (as drawn), or null. */
+  getPose(id) { const e = this.remotes.get(id); return e && e.avatar && e.last ? { x: e.last.x, y: e.last.y, z: e.last.z } : null; }
+
+  /** Nearest visible remote player within `maxD` metres (horizontal) and `maxDy` (vertical) who is not already hugging/driving. */
+  nearest(x, y, z, maxD = 3.2, maxDy = 1.2) {
+    let best = null, bd = maxD;
+    for (const e of this.remotes.values()) {
+      if (!e.avatar || !e.last || e.anim === 'hug' || e.anim === 'drive') continue;
+      const d = Math.hypot(e.last.x - x, e.last.z - z);
+      if (d < bd && Math.abs(e.last.y - y) < maxDy) { best = { id: e.id, name: e.name, x: e.last.x, y: e.last.y, z: e.last.z }; bd = d; }
+    }
+    return best;
   }
 
   /** Marks the chair/bed as taken by this remote player (so nobody else sits in it) and frees the previous one. */
@@ -92,7 +106,9 @@ export class RemotePlayers {
       }
       e.vx += (vx - e.vx) * k; e.vz += (vz - e.vz) * k;
       e.last = s; e.anim = s.anim;
-      const idle = s.anim === 'idle' || s.anim === 'sit';
+      const idle = s.anim === 'idle' || s.anim === 'sit' || s.anim === 'hug';
+      e.hugT = s.anim === 'hug' ? e.hugT + dt : 0;
+      const hugObj = s.anim === 'hug' ? { ang: Number.isFinite(s.hugAng) ? s.hugAng : s.yaw, e: Math.min(1, e.hugT / 0.6) } : null;   // arms wrap around the partner
       const wantSeat = s.anim === 'sit' && Number.isInteger(s.seat) && s.seat >= 0 ? s.seat : -1;
       this._setSeat(e, wantSeat);
       const seatObj = wantSeat >= 0 && this.bridge.getSeat ? this.bridge.getSeat(wantSeat) : null;   // unknown seat -> simply stands
@@ -100,7 +116,7 @@ export class RemotePlayers {
       if (e.avatar.group) e.avatar.group.visible = !hide;
       e.avatar.drive(dt, {
         x: s.x, y: s.y, z: s.z, vx: idle ? 0 : e.vx, vz: idle ? 0 : e.vz, yaw: s.yaw,
-        seat: seatObj, swim: s.anim === 'swim', swimY: s.y + 1.25, eating: false, hug: null,
+        seat: seatObj, swim: s.anim === 'swim', swimY: s.y + 1.25, eating: false, hug: hugObj,
       });
     }
   }

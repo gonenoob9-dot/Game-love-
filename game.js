@@ -1404,10 +1404,13 @@ const canFollow = () => {
   const p = other.getPose(); return Math.hypot(P.x - p.x, P.z - p.z) < 3.2 && Math.abs(P.y - p.y) < 1.2;
 };
 const followMe = () => { if (canFollow()) other.follow(); };
-const canHug = () => !hug && (other.mode() === 'talk' || other.mode() === 'follow') && !driving && !seat &&
-  (p => Math.hypot(P.x - p.x, P.z - p.z) < 3.2 && Math.abs(P.y - p.y) < 1.2)(other.getPose());
+const mpHugState = () => (window.VillaGame && window.VillaGame.hugState ? window.VillaGame.hugState() : null);   // multiplayer: another player is close enough to hug (or asked us)
+const canHug = () => AI_COMPANION
+  ? !hug && (other.mode() === 'talk' || other.mode() === 'follow') && !driving && !seat && (p => Math.hypot(P.x - p.x, P.z - p.z) < 3.2 && Math.abs(P.y - p.y) < 1.2)(other.getPose())
+  : !hug && !driving && !seat && !swimming && !!mpHugState();
 function startHug() {
   if (!canHug()) return;
+  if (!AI_COMPANION) { if (window.VillaGame && window.VillaGame.hugPressed) window.VillaGame.hugPressed(); return; }   // multiplayer: ask / accept (see multiplayer/remoteSync.js)
   const p = other.getPose(), dx = p.x - P.x, dz = p.z - P.z, d = Math.hypot(dx, dz) || 1;
   hug = { t: 0, ang: Math.atan2(dx, dz), camYaw: Math.atan2(-dx, -dz) };
   other.hug(P.x + dx / d * 0.38, P.z + dz / d * 0.38, hug.ang + Math.PI, 5);   // the AI steps in close; both embrace for 5 s
@@ -2628,7 +2631,7 @@ function update(dt) {
   sb.classList.toggle('show', !!ns); sb.classList.toggle('drv', !!driving);   // while driving the exit button moves up under the speed / fuel bar so it does not cover the vehicle
   if (ns) sb.textContent = (driving ? (dv.bike ? '🚪 Get off' : '🚪 Exit car') : nc ? (nc.bike ? '🏍 Ride' : '🚗 Drive') : seat ? '🧍 Stand up' : ns.type === 'sleep' ? '🛏 Sleep' : '🪑 Sit') + (mobile ? '' : ' [F]');
   const fb = $('followBtn'), cf = canFollow(); fb.classList.toggle('show', cf); if (cf) fb.textContent = 'តាមខ្ញុំ' + (mobile ? '' : ' [G]');
-  const hb = $('hugBtn'), ch = canHug(); hb.classList.toggle('show', ch); if (ch) hb.textContent = 'ឱប' + (mobile ? '' : ' [H]');
+  const hb = $('hugBtn'), ch = canHug(); hb.classList.toggle('show', ch); if (ch) hb.textContent = (AI_COMPANION ? 'ឱប' : ((mpHugState() || {}).label || 'ឱប')) + (mobile ? '' : ' [H]');
   const cbuy = canBuy() && !buyOpen; buyBtn.classList.toggle("show", cbuy); if (cbuy) buyBtn.textContent = '🛒 ទិញ' + (mobile ? '' : ' [B]');
   const shb = $('shopBtn'), cs = canShop(); shb.classList.toggle('show', cs); if (cs) shb.textContent = (shop.open ? 'បិទហាង' : 'បើកហាង') + (mobile ? '' : ' [O]');
   const np = nearPot(), nt = nearTable(), cb = $('cookBtn'); let cookTxt = '';           // stove / table button
@@ -2665,6 +2668,17 @@ function loop() {
 window.VillaGame = {
   frame: null,   // set by multiplayer/remoteSync.js; called once per rendered frame with dt
   doorChanged: null,   // set by multiplayer/remoteSync.js; called when THIS player opens/closes a door
+  hugState: null, hugPressed: null,   // set by multiplayer/remoteSync.js (hug another player: ask -> they accept)
+  toast: msg => toast(msg),
+  busy: () => !!(hug || driving || seat || swimming),
+  startPlayerHug(pp, stepIn) {   // embrace the player standing at pp; the one who accepts steps in close to the one who asked
+    if (hug || driving || seat) return false;
+    const dx = pp.x - P.x, dz = pp.z - P.z, d = Math.hypot(dx, dz) || 1;
+    if (stepIn) { P.x = pp.x - dx / d * 0.38; P.z = pp.z - dz / d * 0.38; }
+    hug = { t: 0, ang: Math.atan2(dx, dz), camYaw: Math.atan2(-dx, -dz) };
+    vx = vz = 0;
+    return true;
+  },
   getSeat(i) { return spots[i] || null; },   // the chair/bed object a remote player sits on (same list on every client)
   markSeat(i, id) { const s = spots[i]; if (s && !s.taken) s.taken = 'remote:' + id; },   // nobody (player or NPC) sits in a chair that is taken
   freeSeat(i, id) { const s = spots[i]; if (s && s.taken === 'remote:' + id) s.taken = null; },
@@ -2675,7 +2689,7 @@ window.VillaGame = {
   },
   getLocalState() {   // read-only snapshot of the character this player controls
     const k = me === boy ? 'boy' : 'girl';
-    return { x: P.x, y: P.y, z: P.z, yaw: camera.rotation.y, vx, vz, onGround: P.on, swim: swimming, seated: !!seat, seatIndex: seat ? spots.indexOf(seat) : -1, driving: !!driving, char: k, outfit: outfitNow[k] ?? (save.outfit?.[k] || 0) };
+    return { x: P.x, y: P.y, z: P.z, yaw: camera.rotation.y, vx, vz, onGround: P.on, swim: swimming, seated: !!seat, seatIndex: seat ? spots.indexOf(seat) : -1, hugAng: hug ? hug.ang : null, driving: !!driving, char: k, outfit: outfitNow[k] ?? (save.outfit?.[k] || 0) };
   },
   createAvatar(kind, outfit, name) {   // a remote player's body: same models + same puppet/rig animation as the local characters, driven only by network data
     const list = OUTFITS[kind] ? OUTFITS[kind].list() : [], m = list[outfit] || list[0] || null;

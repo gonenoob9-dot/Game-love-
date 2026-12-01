@@ -14,10 +14,11 @@ class FakeIO extends EventEmitter {
     s.leave = ch => { const c = io.channels.get(ch); if (c) { c.delete(s); if (!c.size) io.channels.delete(ch); } };
     s.to = ch => ({ emit: (ev, d) => io.members(ch).forEach(o => { if (o !== s) o.inbox.push([ev, clone(d)]); }) });
     s.send = (ev, d) => EventEmitter.prototype.emit.call(s, ev, d);
+    s.join(id);   // like real Socket.IO: every socket is in a room named after its own id
     s.all = ev => s.inbox.filter(x => x[0] === ev).map(x => x[1]);
     s.last = ev => { const a = s.all(ev); return a[a.length - 1]; };
     s.clear = () => { s.inbox.length = 0; };
-    s.disconnect = () => { s.send('disconnect'); };
+    s.disconnect = () => { s.send('disconnect'); for (const [ch, set] of io.channels) { set.delete(s); if (!set.size) io.channels.delete(ch); } };   // a disconnected socket leaves all rooms
     this.emit('connection', s);
     return s;
   }

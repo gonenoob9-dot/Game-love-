@@ -183,7 +183,7 @@ body.mobile #fs{display:block}
 #play:disabled{opacity:.65;cursor:wait}
 
 /* single-character mode: no AI companion, so its buttons stay hidden; character picker in the start menu */
-#switchBtn,#followBtn,#hugBtn{display:none!important}
+#switchBtn,#followBtn{display:none!important}
 #charPick{width:min(420px,92vw);padding:12px 14px;border:1px solid rgba(255,255,255,.18);border-radius:14px;background:rgba(255,255,255,.06)}
 #charPick .cpt{font-weight:700;color:#ffd98a;margin-bottom:8px;font-size:15px}
 #charPick .cprow{display:flex;gap:10px}

@@ -7,6 +7,8 @@ import { buildNetState, shouldSend, SEND_INTERVAL_MS } from './netState.mjs';
 
 export function startRemoteSync(VillaMP) {
   let rp = null, bridge = null, prev = null, acc = 0, lastSendAt = 0, pendingDoors = [];
+  let pendingHug = null, requestedHug = null;   // a hug somebody asked us for / one we asked for ({id, until})
+  const HUG_WINDOW_MS = 8000;
   const unsubs = [];
 
   function onFrame(dt) {
@@ -25,6 +27,24 @@ export function startRemoteSync(VillaMP) {
     } catch (e) { console.warn('[VillaMP] sync frame error', e); }
   }
 
+  function hugState() {   // for the hug button: null (hidden) or { label }
+    if (!rp || !VillaMP.state.room) return null;
+    const now = performance.now(), l = bridge.getLocalState();
+    if (pendingHug && now > pendingHug.until) pendingHug = null;
+    if (pendingHug) { const p = rp.getPose(pendingHug.id); if (p && Math.hypot(p.x - l.x, p.z - l.z) < 6 && Math.abs(p.y - l.y) < 1.5) return { label: 'ឱបត្រឡប់ ❤️' }; }
+    return rp.nearest(l.x, l.y, l.z) ? { label: 'ឱប' } : null;
+  }
+  function hugPressed() {
+    if (!rp) return;
+    const now = performance.now(), l = bridge.getLocalState();
+    if (pendingHug && now <= pendingHug.until) {   // they asked first: accept (we step in close to them)
+      const p = rp.getPose(pendingHug.id), id = pendingHug.id; pendingHug = null;
+      if (p && bridge.startPlayerHug(p, true)) VillaMP.sendHugAccept(id);
+      return;
+    }
+    const n = rp.nearest(l.x, l.y, l.z);
+    if (n && VillaMP.sendHugRequest(n.id)) { requestedHug = { id: n.id, until: now + HUG_WINDOW_MS }; bridge.toast('💗 បានសុំឱប ' + n.name); }
+  }
   function attach() {
     if (bridge || !window.VillaGame) return;
     bridge = window.VillaGame;
@@ -33,11 +53,12 @@ export function startRemoteSync(VillaMP) {
     if (st.room && st.you) rp.setRoom(st.room.players, st.you.id);   // joined the room before the game finished loading
     bridge.frame = onFrame;
     bridge.doorChanged = (i, open) => VillaMP.sendDoor(i, open);   // our own door actions go to the room
+    bridge.hugState = hugState; bridge.hugPressed = hugPressed;
     pendingDoors.forEach(i => bridge.setDoor(i, true)); pendingDoors = [];
   }
 
-  const enterRoom = d => { prev = null; if (rp) rp.setRoom(d.room.players, d.you.id); };
-  const leaveRoom = () => { prev = null; if (rp) rp.clear(); };
+  const enterRoom = d => { prev = null; pendingHug = requestedHug = null; if (rp) rp.setRoom(d.room.players, d.you.id); };
+  const leaveRoom = () => { prev = null; pendingHug = requestedHug = null; if (rp) rp.clear(); };
   unsubs.push(
     VillaMP.on('roomCreated', enterRoom),
     VillaMP.on('roomJoined', enterRoom),
@@ -46,6 +67,16 @@ export function startRemoteSync(VillaMP) {
     VillaMP.on('playerStates', d => { if (rp) rp.onStates(d.states); }),
     VillaMP.on('doorState', d => { if (bridge) bridge.setDoor(d.i, d.open); }),
     VillaMP.on('doorStates', d => { if (!Array.isArray(d.open)) return; if (bridge) d.open.forEach(i => bridge.setDoor(i, true)); else pendingDoors = d.open.slice(0, 500); }),
+    VillaMP.on('hugRequest', d => {   // somebody wants to hug us
+      if (!rp || !bridge || !rp.roster.has(d.from) || bridge.busy()) return;
+      pendingHug = { id: d.from, until: performance.now() + HUG_WINDOW_MS };
+      bridge.toast('💗 ' + rp.roster.get(d.from) + ' ចង់ឱប — ចុចប៊ូតុង ឱប');
+    }),
+    VillaMP.on('hugAccepted', d => {   // they said yes to OUR request
+      if (!rp || !bridge || !requestedHug || requestedHug.id !== d.from || performance.now() > requestedHug.until) return;
+      requestedHug = null;
+      const p = rp.getPose(d.from); if (p) bridge.startPlayerHug(p, false);
+    }),
     VillaMP.on('roomLeft', leaveRoom),
     VillaMP.on('disconnected', leaveRoom),
   );
@@ -57,6 +88,6 @@ export function startRemoteSync(VillaMP) {
     unsubs.forEach(u => u());
     if (rp) rp.clear();
     if (bridge && bridge.frame === onFrame) bridge.frame = null;
-    if (bridge) bridge.doorChanged = null;
+    if (bridge) { bridge.doorChanged = null; bridge.hugState = null; bridge.hugPressed = null; }
   };
 }

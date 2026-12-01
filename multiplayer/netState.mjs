@@ -13,12 +13,14 @@ export function buildNetState(local) {
   let anim = 'idle';
   if (local.driving) anim = 'drive';
   else if (local.seated) anim = 'sit';
+  else if (typeof local.hugAng === 'number') anim = 'hug';
   else if (local.swim) anim = 'swim';
   else if (!local.onGround) anim = 'jump';
   else if (speed > RUN_SPEED) anim = 'run';
   else if (speed > 0.3) anim = 'walk';
   const out = { x: r(local.x, 2), y: r(local.y, 2), z: r(local.z, 2), yaw: r(local.yaw, 3), anim, char: local.char, outfit: local.outfit | 0 };
   if (anim === 'sit' && Number.isInteger(local.seatIndex) && local.seatIndex >= 0) out.seat = local.seatIndex;   // which chair/bed
+  if (anim === 'hug') out.hugAng = r(local.hugAng, 3);
   return out;
 }
 
@@ -46,7 +48,7 @@ export class SnapshotBuffer {
     const last = this.items[this.items.length - 1];
     if (last && t <= last.t) t = last.t + 0.01;   // keep strictly increasing
     if (s.tp) this.items.length = 0;              // teleport (character switch…): do not glide across the map
-    this.items.push({ t, x: s.x, y: s.y, z: s.z, yaw: s.yaw, anim: s.anim, seat: s.seat });
+    this.items.push({ t, x: s.x, y: s.y, z: s.z, yaw: s.yaw, anim: s.anim, seat: s.seat, hugAng: s.hugAng });
     if (this.items.length > this.max) this.items.shift();
   }
   /** Interpolated state at time t (clamped to the first/last snapshot — never extrapolates). */
@@ -59,6 +61,6 @@ export class SnapshotBuffer {
     let i = it.length - 2;
     while (i > 0 && it[i].t > t) i--;
     const a = it[i], b = it[i + 1], k = (t - a.t) / (b.t - a.t);
-    return { x: lerp(a.x, b.x, k), y: lerp(a.y, b.y, k), z: lerp(a.z, b.z, k), yaw: lerpAngle(a.yaw, b.yaw, k), anim: a.anim, seat: a.seat };
+    return { x: lerp(a.x, b.x, k), y: lerp(a.y, b.y, k), z: lerp(a.z, b.z, k), yaw: lerpAngle(a.yaw, b.yaw, k), anim: a.anim, seat: a.seat, hugAng: a.hugAng };
   }
 }

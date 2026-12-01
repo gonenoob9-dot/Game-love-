@@ -5,7 +5,7 @@
  * rebuilt into a fresh object, so unknown fields (e.g. a spoofed "id") are dropped.
  */
 const WORLD = { minX: -260, maxX: 200, minZ: -140, maxZ: 150, minY: -10, maxY: 60 };   // game clamps to x -230..175, z -110..125; margin on top
-const ANIMS = Object.freeze(['idle', 'walk', 'run', 'jump', 'swim', 'sit', 'drive']);
+const ANIMS = Object.freeze(['idle', 'walk', 'run', 'jump', 'swim', 'sit', 'drive', 'hug']);
 const CHARS = Object.freeze(['girl', 'boy']);
 const MAX_OUTFIT = 2;
 const MAX_SPEED = 70;   // m/s — faster than this between two updates is treated as a teleport (character switch etc.): clients snap instead of gliding
@@ -16,7 +16,7 @@ const round = (v, d) => { const k = 10 ** d; return Math.round(v * k) / k; };
 /** @returns {{ok:true,state:object}|{ok:false,reason:string}} */
 function validateState(raw) {
   if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) return { ok: false, reason: 'not-an-object' };
-  const { x, y, z, yaw, anim, char, outfit, seat } = raw;   // destructure only the whitelisted fields
+  const { x, y, z, yaw, anim, char, outfit, seat, hugAng } = raw;   // destructure only the whitelisted fields
   if (!isNum(x) || !isNum(y) || !isNum(z) || !isNum(yaw)) return { ok: false, reason: 'bad-number' };
   if (x < WORLD.minX || x > WORLD.maxX || z < WORLD.minZ || z > WORLD.maxZ || y < WORLD.minY || y > WORLD.maxY) {
     return { ok: false, reason: 'out-of-bounds' };
@@ -34,6 +34,10 @@ function validateState(raw) {
       anim, char, outfit: o,
     },
   };
+  if (anim === 'hug') {   // direction the body faces while embracing
+    if (hugAng !== undefined && hugAng !== null && !isNum(hugAng)) return { ok: false, reason: 'bad-hug-angle' };
+    if (isNum(hugAng)) out.state.hugAng = round(Math.atan2(Math.sin(hugAng), Math.cos(hugAng)), 3);
+  }
   if (anim === 'sit' && Number.isInteger(seat) && seat >= 0) out.state.seat = seat;   // which chair/bed (index in the game's seat list); only meaningful while sitting
   return out;
 }
