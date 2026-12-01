@@ -92,7 +92,7 @@ class RoomManager {
     }
     const code = this._generateCode();
     const player = { id: playerId, name: RoomManager.sanitizeName(name, playerId), joinedAt: Date.now(), state: null };
-    const room = { code, hostId: playerId, createdAt: Date.now(), players: new Map([[playerId, player]]), dirty: new Set(), doors: new Set(), dog: null, baby: null, needs: { h: 0, p: 0 }, items: { bottle: null, bear: null }, shop: null, money: null };
+    const room = { code, hostId: playerId, createdAt: Date.now(), players: new Map([[playerId, player]]), dirty: new Set(), doors: new Set(), dog: null, baby: null, needs: { h: 0, p: 0 }, items: { bottle: null, bear: null }, shop: null, money: null, table: {} };
     this.rooms.set(code, room);
     this.playerRoom.set(playerId, code);
     return { room: this._snapshot(room), player: { id: player.id, name: player.name } };
@@ -254,6 +254,16 @@ class RoomManager {
     return room.money;
   }
   getWallet(code) { const room = this.rooms.get(code); return room && room.money !== null ? room.money : null; }
+  /** Bowls on the dining table: slot -> kind. A slot can hold one bowl; anybody may clear one (the eater does). @returns {{ok:boolean, code:string|null}} */
+  tableAction(playerId, v) {
+    const code = this.playerRoom.get(playerId);
+    const room = code && this.rooms.get(code);
+    if (!room) return { ok: false, code: null };
+    if (v.act === 'place') { if (room.table[v.slot]) return { ok: false, code }; room.table[v.slot] = v.kind; }
+    else { if (!room.table[v.slot]) return { ok: false, code }; delete room.table[v.slot]; }
+    return { ok: true, code };
+  }
+  getTable(code) { const room = this.rooms.get(code); return room ? Object.entries(room.table).map(([slot, kind]) => ({ slot: +slot, kind })) : []; }
   getShop(code) { const room = this.rooms.get(code); return room ? room.shop : null; }
   getItems(code) { const room = this.rooms.get(code); return room ? { ...room.items } : null; }
   getNeeds(code) { const room = this.rooms.get(code); return room ? { ...room.needs } : null; }
@@ -278,6 +288,8 @@ class RoomManager {
     const out = { id, x: st.x, y: st.y, z: st.z, yaw: st.yaw, anim: st.anim, char: st.char, outfit: st.outfit };
     if (Number.isInteger(st.seat)) out.seat = st.seat;
     if (typeof st.hugAng === 'number') out.hugAng = st.hugAng;
+    if (typeof st.hold === 'string') out.hold = st.hold;
+    if (st.eat === true) out.eat = true;
     if (Number.isInteger(st.veh)) { out.veh = st.veh; if (typeof st.vh === 'number') { out.vh = st.vh; out.vv = st.vv; out.vs = st.vs; } }
     if (st.tp) out.tp = true;
     return out;

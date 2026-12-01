@@ -16,7 +16,7 @@ const round = (v, d) => { const k = 10 ** d; return Math.round(v * k) / k; };
 /** @returns {{ok:true,state:object}|{ok:false,reason:string}} */
 function validateState(raw) {
   if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) return { ok: false, reason: 'not-an-object' };
-  const { x, y, z, yaw, anim, char, outfit, seat, hugAng, veh, vh, vv, vs } = raw;   // destructure only the whitelisted fields
+  const { x, y, z, yaw, anim, char, outfit, seat, hugAng, veh, vh, vv, vs, hold, eat } = raw;   // destructure only the whitelisted fields
   if (!isNum(x) || !isNum(y) || !isNum(z) || !isNum(yaw)) return { ok: false, reason: 'bad-number' };
   if (x < WORLD.minX || x > WORLD.maxX || z < WORLD.minZ || z > WORLD.maxZ || y < WORLD.minY || y > WORLD.maxY) {
     return { ok: false, reason: 'out-of-bounds' };
@@ -34,6 +34,8 @@ function validateState(raw) {
       anim, char, outfit: o,
     },
   };
+  if (typeof hold === 'string' && HOLDS.includes(hold)) out.state.hold = hold;   // what is in the hands (a bowl or a can)
+  if (eat === true && anim === 'sit') out.state.eat = true;                     // eating at the table
   if (anim === 'hug') {   // direction the body faces while embracing
     if (hugAng !== undefined && hugAng !== null && !isNum(hugAng)) return { ok: false, reason: 'bad-hug-angle' };
     if (isNum(hugAng)) out.state.hugAng = round(Math.atan2(Math.sin(hugAng), Math.cos(hugAng)), 3);
@@ -89,6 +91,16 @@ function validateShop(raw) {
   return { ok: true, shop: { open: raw.open, c } };
 }
 
+const HOLDS = Object.freeze(['rice', 'soup', 'can0', 'can1', 'can2', 'can3', 'can4']);
+const TABLE_SLOTS = 6;   // places on the dining table
+/** Dining table: { act: 'place', slot, kind: 'rice'|'soup' } or { act: 'clear', slot }. */
+function validateTable(raw) {
+  if (raw === null || typeof raw !== 'object' || Array.isArray(raw) || !Number.isInteger(raw.slot) || raw.slot < 0 || raw.slot >= TABLE_SLOTS) return { ok: false, reason: 'bad-table' };
+  if (raw.act === 'clear') return { ok: true, act: 'clear', slot: raw.slot };
+  if (raw.act === 'place' && (raw.kind === 'rice' || raw.kind === 'soup')) return { ok: true, act: 'place', slot: raw.slot, kind: raw.kind };
+  return { ok: false, reason: 'bad-table' };
+}
+
 const MAX_MONEY = 1e9;   // cents
 /** Room wallet: { total } (seed from the host) or { d } (a change; negative = spending). Whole cents only. */
 function validateWallet(raw, kind) {
@@ -128,4 +140,4 @@ function validateDoor(raw) {
   return { ok: true, door: { i, open } };
 }
 
-module.exports = { validateState, validateDog, validateBaby, validateNeed, validateItem, validateAct, validateShop, validateWallet, validateDoor, MAX_DOORS, MAX_SEATS, WORLD, ANIMS, CHARS, MAX_SPEED, MAX_OUTFIT };
+module.exports = { validateState, validateDog, validateBaby, validateNeed, validateItem, validateAct, validateShop, validateWallet, validateTable, validateDoor, MAX_DOORS, MAX_SEATS, WORLD, ANIMS, CHARS, MAX_SPEED, MAX_OUTFIT };

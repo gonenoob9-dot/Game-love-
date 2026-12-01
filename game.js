@@ -2123,7 +2123,7 @@ const nearPot = () => {
 };
 function cookAction() {
   if (drink && !held) { if (!drinkAnim) { drinkAnim = { t: 0 }; toast('🥤 កំពុងផឹក...'); } return; }
-  if (fridge.open && nearFridge() && !held && !eating) { drink = { col: pick([0xd62828, 0x2563eb, 0x16a34a, 0xf59e0b, 0x9333ea]) }; fridge.open = false; refreshHeld(); toast('🥤 បានយកភេសជ្ជៈ'); return; }
+  if (fridge.open && nearFridge() && !held && !eating) { drink = { col: pick(CAN_COLS) }; fridge.open = false; refreshHeld(); toast('🥤 បានយកភេសជ្ជៈ'); return; }
   if (held && nearTable()) { placeHeld(); return; }                                   // carrying food + at the table -> put it down
   const p = nearPot();
   if (p) {
@@ -2143,6 +2143,8 @@ function rActStop() { rAct.objs.forEach(o => o.removeFromParent()); rAct.kind = 
 let drink = null, drinkAnim = null;                                    // a can taken from the fridge / drinking animation
 let held = null;                                                      // { kind: 'rice' | 'soup' } carried in the hands
 const tableItems = [];
+const CAN_COLS = [0xd62828, 0x2563eb, 0x16a34a, 0xf59e0b, 0x9333ea];   // the can colours (the index travels over the network)
+const tableNet = a => { if (window.VillaGame && window.VillaGame.tableChanged) window.VillaGame.tableChanged(a.act, a.slot, a.kind); };
 const TABLE_SLOTS = [[-3.5, -4.5], [-3.5, -3.9], [-4.4, -4.5], [-2.6, -4.5], [-4.4, -3.9], [-2.6, -3.9]];   // places on the table top (y = 0.75)
 const heldFP = new THREE.Group(); heldFP.position.set(0.24, -0.3, -0.55); camera.add(heldFP); scene.add(camera);  // first-person view of the bowl
 function makeBowl(kind) {
@@ -2465,7 +2467,7 @@ function placeHeld() {
   const slot = TABLE_SLOTS.find(s => !tableItems.some(i => i.slot === s));
   if (!slot) { toast('តុពេញហើយ'); return; }
   const mesh = makeBowl(held.kind); mesh.position.set(slot[0], 0.75, slot[1]); scene.add(mesh);
-  tableItems.push({ slot, kind: held.kind, mesh }); held = null; refreshHeld(); toast('ដាក់លើតុរួចរាល់ 🍽');
+  tableItems.push({ slot, kind: held.kind, mesh }); tableNet({ act: 'place', slot: TABLE_SLOTS.indexOf(slot), kind: held.kind }); held = null; refreshHeld(); toast('ដាក់លើតុរួចរាល់ 🍽');
 }
 const tableDist = (x, z) => Math.hypot(Math.max(-4.6 - x, 0, x + 2.4), Math.max(-4.75 - z, 0, z + 3.65));   // distance to the table rectangle
 let eating = null;                                                    // { t, dur, items } while the seated player eats
@@ -2508,7 +2510,7 @@ function finishAIMeal(done) {
 function stopEating(finished) {
   if (!eating) return;
   const e = eating; eating = null;
-  e.items.forEach(it => { const k = tableItems.indexOf(it); if (finished) { scene.remove(it.mesh); if (k >= 0) tableItems.splice(k, 1); } else if (k >= 0) setFood(it, 0); });   // finished: the bowls disappear
+  e.items.forEach(it => { const k = tableItems.indexOf(it); if (finished) { scene.remove(it.mesh); if (k >= 0) { tableItems.splice(k, 1); tableNet({ act: 'clear', slot: TABLE_SLOTS.indexOf(it.slot) }); } } else if (k >= 0) setFood(it, 0); });   // finished: the bowls disappear
   refreshHeld();
   if (finished) toast('ញាំអស់ហើយ ឆ្ងាញ់ណាស់ 😋');
 }
@@ -2769,6 +2771,20 @@ window.VillaGame = {
     }
     for (const [id, e] of [...shopNet.custs]) if (!seen.has(id)) { if (e.av) disposeRemote(e.av); shopNet.custs.delete(id); }
   },
+  makeHold: key => key === 'rice' || key === 'soup' ? makeBowl(key) : key === 'spoon' ? makeSpoon() : /^can[0-4]$/.test(key) ? makeCan(CAN_COLS[+key[3]]) : null,
+  tableChanged: null,
+  getTable: () => tableItems.map(it => ({ slot: TABLE_SLOTS.indexOf(it.slot), kind: it.kind })).filter(o => o.slot >= 0),
+  setTableItem(d) {   // somebody put a bowl on the table / finished eating one
+    const slot = TABLE_SLOTS[d.slot]; if (!slot) return;
+    const k = tableItems.findIndex(i => i.slot === slot);
+    if (d.act === 'place') { if (k < 0) { const mesh = makeBowl(d.kind); mesh.position.set(slot[0], 0.75, slot[1]); scene.add(mesh); tableItems.push({ slot, kind: d.kind, mesh }); } }
+    else if (k >= 0) { scene.remove(tableItems[k].mesh); tableItems.splice(k, 1); }
+  },
+  setTableState(items) {   // the room's whole table: make ours match
+    const want = new Map(items.map(o => [o.slot, o.kind]));
+    for (const it of [...tableItems]) { const idx = TABLE_SLOTS.indexOf(it.slot); if (!want.has(idx) || want.get(idx) !== it.kind) this.setTableItem({ act: 'clear', slot: idx }); }
+    for (const [slot, kind] of want) this.setTableItem({ act: 'place', slot, kind });
+  },
   walletEnter() { walletNet.on = true; walletNet.personal = save.money; walletNet.known = null; walletNet.entry = null; updateMoney(false); toast('💰 កាបូបរួមក្នុងបន្ទប់'); },
   walletTotal: () => { save.money = Math.round(save.money); walletNet.known = walletNet.entry = save.money; return save.money; },   // the host seeds the room wallet with its own money
   walletDelta() { if (!walletNet.on || walletNet.known === null || save.money === walletNet.known) return 0; const d = Math.round(save.money - walletNet.known); if (!d) return 0; walletNet.known += d; return d; },   // whole cents only (the server rejects fractions)
@@ -2870,7 +2886,7 @@ window.VillaGame = {
   },
   getLocalState() {   // read-only snapshot of the character this player controls
     const k = me === boy ? 'boy' : 'girl';
-    return { x: P.x, y: P.y, z: P.z, yaw: camera.rotation.y, vx, vz, onGround: P.on, swim: swimming, seated: !!seat, seatIndex: seat ? spots.indexOf(seat) : -1, hugAng: hug ? hug.ang : null, driving: !!driving, ride: riding ? riding.v.key : -1, veh: driving && dv.key <= 1 ? dv.key : -1, vh: driving ? dv.h : 0, vv: driving ? dv.v : 0, vs: driving ? dv.steer : 0, char: k, outfit: outfitNow[k] ?? (save.outfit?.[k] || 0) };
+    return { x: P.x, y: P.y, z: P.z, yaw: camera.rotation.y, vx, vz, onGround: P.on, swim: swimming, hold: held ? held.kind : drink ? 'can' + Math.max(0, CAN_COLS.indexOf(drink.col)) : null, eating: !!eating, seated: !!seat, seatIndex: seat ? spots.indexOf(seat) : -1, hugAng: hug ? hug.ang : null, driving: !!driving, ride: riding ? riding.v.key : -1, veh: driving && dv.key <= 1 ? dv.key : -1, vh: driving ? dv.h : 0, vv: driving ? dv.v : 0, vs: driving ? dv.steer : 0, char: k, outfit: outfitNow[k] ?? (save.outfit?.[k] || 0) };
   },
   createAvatar(kind, outfit, name) {   // a remote player's body: same models + same puppet/rig animation as the local characters, driven only by network data
     const list = OUTFITS[kind] ? OUTFITS[kind].list() : [], m = list[outfit] || list[0] || null;

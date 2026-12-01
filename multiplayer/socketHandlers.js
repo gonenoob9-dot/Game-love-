@@ -14,7 +14,7 @@
  * The player id is ALWAYS the socket id taken from the connection — a client can only ever move its own character.
  */
 const { RoomManager, RoomError } = require('./roomManager');
-const { validateState, validateDog, validateBaby, validateNeed, validateItem, validateAct, validateShop, validateWallet, validateDoor, MAX_SPEED } = require('./stateValidator');
+const { validateState, validateDog, validateBaby, validateNeed, validateItem, validateAct, validateShop, validateWallet, validateTable, validateDoor, MAX_SPEED } = require('./stateValidator');
 
 const RATE_WINDOW_MS = 5000;
 const RATE_MAX_EVENTS = 10;       // any room event
@@ -104,6 +104,7 @@ function attachSocketHandlers(io, manager, log = console, options = {}) {
       socket.emit('roomJoined', { room, you: player, isHost: room.hostId === socket.id });
       const others = manager.getStatesExcept(room.code, socket.id);   // where everyone already is
       if (others.length) socket.emit('playerStates', { code: room.code, states: others });
+      socket.emit('tableState', { items: manager.getTable(room.code) });
       const walletNow = manager.getWallet(room.code); if (walletNow !== null) socket.emit('wallet', { total: walletNow });
       const shopNow = manager.getShop(room.code); if (shopNow) socket.emit('shopState', shopNow);
       socket.emit('babyNeeds', manager.getNeeds(room.code));
@@ -267,6 +268,21 @@ function attachSocketHandlers(io, manager, log = console, options = {}) {
     socket.on('walletDelta', payload => {
       try { if (!walletOk()) return; const v = validateWallet(payload, 'delta'); if (!v.ok) return; announceWallet(manager.walletDelta(socket.id, v.v)); }
       catch (err) { log.error(`[socket ${socket.id}] walletDelta failed:`, err); }
+    });
+
+    const bucket12 = { tokens: 10, last: Date.now() };
+    socket.on('tableAction', payload => {
+      try {
+        const now = Date.now();
+        bucket12.tokens = Math.min(10, bucket12.tokens + ((now - bucket12.last) / 1000) * 3);
+        bucket12.last = now;
+        if (bucket12.tokens < 1) return;
+        bucket12.tokens -= 1;
+        const v = validateTable(payload); if (!v.ok) return;
+        const res = manager.tableAction(socket.id, v); if (!res.code) return;
+        if (res.ok) socket.to(roomChannel(res.code)).emit('tableItem', v.act === 'place' ? { act: 'place', slot: v.slot, kind: v.kind } : { act: 'clear', slot: v.slot });
+        else socket.emit('tableState', { items: manager.getTable(res.code) });   // the sender's picture was wrong: here is the truth
+      } catch (err) { log.error(`[socket ${socket.id}] tableAction failed:`, err); }
     });
 
     /* ---- Phase 3f: the dog (only the room host may move it) ---- */

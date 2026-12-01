@@ -131,10 +131,12 @@ export class RemotePlayers {
         const r = this.bridge.rideVehicle(e.id, wantRide);
         if (r === false) this._unride(e); else { e.rveh = wantRide; hide = true; if (r && r.seat) { vehSeat = r.seat; hide = false; } }
       }
+      const holdKey = s.eat ? 'spoon' : (typeof s.hold === 'string' ? s.hold : null);   // a bowl / can in the hands, or the spoon while eating
+      if (e.holdKey !== holdKey) { e.holdKey = holdKey; try { if (this.bridge.makeHold && e.avatar.setHold) e.avatar.setHold(holdKey ? this.bridge.makeHold(holdKey) : null); } catch (err) { this.log.error('[remote] hold failed', err); } }
       if (e.avatar.group) e.avatar.group.visible = !hide;
       e.avatar.drive(dt, {
         x: s.x, y: s.y, z: s.z, vx: idle ? 0 : e.vx, vz: idle ? 0 : e.vz, yaw: s.yaw,
-        seat: vehSeat || seatObj, swim: s.anim === 'swim', swimY: s.y + 1.25, eating: false, hug: hugObj,
+        seat: vehSeat || seatObj, swim: s.anim === 'swim', swimY: s.y + 1.25, eating: !!s.eat, hug: hugObj,
       });
     }
   }
