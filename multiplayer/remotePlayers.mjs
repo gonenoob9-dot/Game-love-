@@ -122,7 +122,7 @@ export class RemotePlayers {
       const wantVeh = s.anim === 'drive' && Number.isInteger(s.veh) && this.bridge.driveVehicle ? s.veh : -1;
       if (e.veh !== wantVeh) this._releaseVeh(e);
       if (wantVeh >= 0) {   // the vehicle itself is moved by the game (cars hide the driver, bikes show the rider)
-        const r = this.bridge.driveVehicle(e.id, wantVeh, { x: s.x, z: s.z, h: s.vh || 0, v: s.vv || 0, steer: s.vs || 0 });
+        const r = this.bridge.driveVehicle(e.id, wantVeh, { x: s.x, z: s.z, h: s.vh || 0, v: s.vv || 0, steer: s.vs || 0, ...(wantVeh === 2 ? { kind: s.vk, col: s.vc, model: s.vm || '' } : {}) });
         if (r === false) this._releaseVeh(e); else { e.veh = wantVeh; if (r && r.seat) { vehSeat = r.seat; hide = false; } }
       }
       const wantRide = s.anim === 'ride' && Number.isInteger(s.veh) && this.bridge.rideVehicle ? s.veh : -1;

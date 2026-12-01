@@ -1,6 +1,6 @@
 {
   "name": "villa-explorer-multiplayer",
-  "version": "1.0.0-phase3n",
+  "version": "1.0.0-phase3o",
   "description": "Villa Explorer \u2014 Three.js game with a Socket.IO private-room multiplayer server",
   "main": "server.js",
   "private": true,

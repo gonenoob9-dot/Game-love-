@@ -82,6 +82,49 @@ t('server relays the vehicle to the room, and late joiners see it', () => {
     feed(c, S({ anim: 'ride', veh: 0 })); c.rp.removePlayer('b'); assert.deepStrictEqual(c.b.riders, {});
   });
 
+  // ---- bought vehicles (veh 2 + kind / colour / model) ----
+  t('bought vehicle: validator accepts a good description and rejects bad ones', () => {
+    const d = { ...base, veh: 2, vh: 0.5, vv: 6, vs: 0.1 };
+    const ok = validateState({ ...d, vk: 'car', vc: 0x1d6fb8, vm: 'raptor' }); assert.ok(ok.ok); assert.deepStrictEqual([ok.state.veh, ok.state.vk, ok.state.vc, ok.state.vm], [2, 'car', 0x1d6fb8, 'raptor']);
+    const nm = validateState({ ...d, vk: 'bike', vc: 0xc0392b }); assert.ok(nm.ok); assert.strictEqual(nm.state.vm, undefined);
+    for (const bad of [{}, { vk: 'plane', vc: 1 }, { vk: 'car' }, { vk: 'car', vc: -1 }, { vk: 'car', vc: 0x1000000 }, { vk: 'car', vc: 1.5 }, { vk: 'car', vc: 1, vm: 'ufo' }, { vk: 'car', vc: '5' }]) assert.strictEqual(validateState({ ...d, ...bad }).ok, false, JSON.stringify(bad));
+    assert.strictEqual(validateState({ ...d, veh: 3, vk: 'car', vc: 1 }).ok, false);
+    assert.strictEqual(validateState({ ...base, anim: 'walk', veh: 2, vh: 0, vv: 0, vs: 0, vk: 'car', vc: 1 }).state.vk, undefined);   // only while driving
+    assert.strictEqual(validateState({ ...base, anim: 'ride', veh: 2 }).ok, false);   // passengers on bought vehicles are not synchronised yet
+  });
+  t('bought vehicle: server relays the description, late joiners get it', () => {
+    const io = new FakeIO(), m = new RoomManager(), sync = attachSocketHandlers(io, m, quiet, { tickMs: 0 });
+    const a = io.connect('a'); a.send('createRoom', {}); const code = a.last('roomCreated').room.code;
+    const b = io.connect('b'); b.send('joinRoom', { code }); b.clear();
+    a.send('playerState', { ...base, veh: 2, vh: 1, vv: 5, vs: 0.1, vk: 'bike', vc: 0x15161a, vm: 'bmw' }); sync.flush();
+    const s = b.all('playerStates').pop().states.find(x => x.id === 'a'); assert.deepStrictEqual([s.veh, s.vk, s.vc, s.vm, s.vh], [2, 'bike', 0x15161a, 'bmw', 1]);
+    const late = io.connect('l'); late.send('joinRoom', { code });
+    const ls = late.all('playerStates').pop().states.find(x => x.id === 'a'); assert.deepStrictEqual([ls.veh, ls.vk, ls.vc, ls.vm], [2, 'bike', 0x15161a, 'bmw']);
+  });
+  t('bought vehicle: buildNetState describes it only when complete', () => {
+    const loc = { x: 1, y: 0, z: 1, yaw: 0, vx: 0, vz: 0, onGround: true, driving: true, veh: 2, vh: 2, vv: 7, vs: 0.3, vd: { k: 'car', c: 0xe9c46a, m: '' }, char: 'boy', outfit: 0 };
+    const s = net.buildNetState(loc); assert.deepStrictEqual([s.veh, s.vk, s.vc, s.vh, s.vv], [2, 'car', 0xe9c46a, 2, 7]); assert.strictEqual('vm' in s, false);
+    assert.strictEqual(net.buildNetState({ ...loc, vd: { k: 'car', c: 5, m: 'raptor' } }).vm, 'raptor');
+    assert.strictEqual('veh' in net.buildNetState({ ...loc, vd: null }), false);
+    assert.strictEqual('veh' in net.buildNetState({ ...loc, vd: { k: 'boat', c: 1 } }), false);
+    assert.strictEqual('veh' in net.buildNetState({ ...loc, driving: false }), false);
+  });
+  t('bought vehicle: remote driver gets a ghost built from the description and it is dropped afterwards', () => {
+    const c = mk(); c.b.driveVehicle = (id, k, p) => { c.b.veh[k] = { id, ...p }; return k === 2 && p.kind === 'bike' ? { seat: { bike: true } } : {}; };
+    let r = feed(c, S({ anim: 'drive', veh: 2, vh: 1, vv: 4, vs: 0.1, x: 5, z: 6, vk: 'car', vc: 0x1d6fb8, vm: 'raptor' }));
+    assert.strictEqual(r.vis, false); assert.deepStrictEqual([c.b.veh[2].kind, c.b.veh[2].col, c.b.veh[2].model, c.b.veh[2].x, c.b.veh[2].h], ['car', 0x1d6fb8, 'raptor', 5, 1]);
+    feed(c, S({ anim: 'idle' })); assert.strictEqual(c.b.veh[2], undefined);
+    r = feed(c, S({ anim: 'drive', veh: 2, vh: 0, vv: 3, vs: 0, vk: 'bike', vc: 0xc0392b })); assert.strictEqual(r.vis, true); assert.strictEqual(r.d.seat.bike, true); assert.strictEqual(c.b.veh[2].model, '');
+    c.rp.removePlayer('b'); assert.deepStrictEqual(c.b.veh, {});
+    const d = mk(); feed(d, S({ anim: 'drive', veh: 2, vh: 0, vv: 0, vs: 0, vk: 'car', vc: 1 })); d.rp.clear(); assert.deepStrictEqual(d.b.veh, {});
+  });
+  t('bought vehicle: two drivers each get their own ghost, interpolation keeps the description', () => {
+    const c = mk(); c.rp.setRoom([{ id: 'me', name: 'Me' }, { id: 'b', name: 'B' }, { id: 'c', name: 'C' }], 'me');
+    const per = {}; c.b.driveVehicle = (id, k, p) => { per[id] = p; return {}; };
+    c.clock.t += 100; c.rp.onStates([S({ anim: 'drive', veh: 2, vh: 0, vv: 1, vs: 0, vk: 'car', vc: 1 }), S({ id: 'c', anim: 'drive', veh: 2, vh: 0, vv: 1, vs: 0, vk: 'bike', vc: 2, vm: 'dream' })]); c.rp.update(0.1);
+    assert.deepStrictEqual([per.b.kind, per.b.col, per.c.kind, per.c.col, per.c.model], ['car', 1, 'bike', 2, 'dream']);
+  });
+
   for (const [name, fn] of tests) { try { fn(); console.log('  ok -', name); } catch (e) { console.error('  FAIL -', name, '\n', e.stack); process.exitCode = 1; } }
   console.log(`vehicleSync: ${tests.length}/${tests.length} tests run`);
 })();

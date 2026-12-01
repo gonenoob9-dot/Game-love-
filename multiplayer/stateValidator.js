@@ -16,7 +16,7 @@ const round = (v, d) => { const k = 10 ** d; return Math.round(v * k) / k; };
 /** @returns {{ok:true,state:object}|{ok:false,reason:string}} */
 function validateState(raw) {
   if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) return { ok: false, reason: 'not-an-object' };
-  const { x, y, z, yaw, anim, char, outfit, seat, hugAng, veh, vh, vv, vs, hold, eat } = raw;   // destructure only the whitelisted fields
+  const { x, y, z, yaw, anim, char, outfit, seat, hugAng, veh, vh, vv, vs, hold, eat, vk, vc, vm } = raw;   // destructure only the whitelisted fields
   if (!isNum(x) || !isNum(y) || !isNum(z) || !isNum(yaw)) return { ok: false, reason: 'bad-number' };
   if (x < WORLD.minX || x > WORLD.maxX || z < WORLD.minZ || z > WORLD.maxZ || y < WORLD.minY || y > WORLD.maxY) {
     return { ok: false, reason: 'out-of-bounds' };
@@ -45,7 +45,12 @@ function validateState(raw) {
     out.state.veh = veh;
   }
   if (anim === 'drive' && veh !== undefined && veh !== null) {   // which of the two original vehicles (0 = car, 1 = bike) + its heading / speed / steering
-    if (!Number.isInteger(veh) || veh < 0 || veh >= VEHICLES || ![vh, vv, vs].every(isNum)) return { ok: false, reason: 'bad-vehicle' };
+    if (!Number.isInteger(veh) || veh < 0 || veh > VEHICLES || ![vh, vv, vs].every(isNum)) return { ok: false, reason: 'bad-vehicle' };
+    if (veh === VEHICLES) {   // a vehicle this player bought: kind (car|bike), colour and optional model so everybody can build the same one
+      if (!BOUGHT_KINDS.includes(vk) || !Number.isInteger(vc) || vc < 0 || vc > 0xffffff) return { ok: false, reason: 'bad-vehicle' };
+      if (vm !== undefined && vm !== null && vm !== '' && !BOUGHT_MODELS.includes(vm)) return { ok: false, reason: 'bad-vehicle' };
+      out.state.vk = vk; out.state.vc = vc; if (vm) out.state.vm = vm;
+    }
     out.state.veh = veh; out.state.vh = round(Math.atan2(Math.sin(vh), Math.cos(vh)), 3);
     out.state.vv = round(Math.max(-40, Math.min(40, vv)), 2); out.state.vs = round(Math.max(-1.5, Math.min(1.5, vs)), 3);
   }
@@ -137,6 +142,8 @@ function validateBaby(raw) {
   return { ok: false, reason: 'bad-baby' };
 }
 
+const BOUGHT_KINDS = Object.freeze(['car', 'bike']);
+const BOUGHT_MODELS = Object.freeze(['raptor', 'dream', 'bmw']);
 const VEHICLES = 2;     // synchronised vehicles: 0 = car, 1 = motorbike (the two every player owns)
 const MAX_SEATS = 500;   // seat ids are indexes into the game's seat list
 const MAX_DOORS = 500;   // the villa has far fewer; this only bounds what a client may make the server remember

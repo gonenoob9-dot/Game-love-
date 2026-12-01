@@ -315,7 +315,7 @@ class RoomManager {
     if (typeof st.hugAng === 'number') out.hugAng = st.hugAng;
     if (typeof st.hold === 'string') out.hold = st.hold;
     if (st.eat === true) out.eat = true;
-    if (Number.isInteger(st.veh)) { out.veh = st.veh; if (typeof st.vh === 'number') { out.vh = st.vh; out.vv = st.vv; out.vs = st.vs; } }
+    if (Number.isInteger(st.veh)) { out.veh = st.veh; if (typeof st.vh === 'number') { out.vh = st.vh; out.vv = st.vv; out.vs = st.vs; } if (st.veh === 2 && st.vk) { out.vk = st.vk; out.vc = st.vc; if (st.vm) out.vm = st.vm; } }
     if (st.tp) out.tp = true;
     return out;
   }

@@ -21,7 +21,7 @@ Env: PORT, MAX_PLAYERS_PER_ROOM (default 8), CORS_ORIGIN (only if the page is ho
 - Dropped connection -> the client reconnects automatically and tries to rejoin the same room code.
 
 ## Not synchronised yet (later phases)
-Bought vehicles (only the starting car and motorbike are synchronised; someone driving a bought one appears hidden), NPCs, a few small things.
+Passengers on a bought vehicle (only the driver of a bought vehicle is shared; the starting car and motorbike also carry a passenger), NPCs, a few small things.
 
 **Hugging (phase 3c):** stand within ~3 m of another player and press ឱប (H). They get a "ចង់ឱប" notice and press ឱបត្រឡប់ within 8 s; the server only relays an accept if a request exists, so nobody can be hugged without agreeing. Untested in a real browser.
 
@@ -57,3 +57,7 @@ A player sitting on a chair or lying in a bed (F key) is shown in that pose to t
 **Food (phase 3m):** the bowl of rice/soup or the can a player carries is visible in their hands, and the others see them eat (spoon, arm movement). Bowls put on the dining table appear on everybody's table (6 places, one bowl per place); when someone finishes eating, the bowls disappear for everyone. Late joiners see the bowls already on the table. The cooking pots on the stove and the fridge are still per-player.
 
 **Kitchen (phase 3n):** the two stove pots are shared: anybody can start cooking, everybody sees the countdown and the finished pot, and the two servings are shared (the server keeps the clock and refuses a second start or an extra serving). The fridge door opens and closes for everybody. Each player still takes their own can.
+
+
+## Phase 3o: bought vehicles
+When a player drives a vehicle they bought, their state carries `veh: 2` plus its kind (`car`/`bike`), colour and optional model (`raptor`/`dream`/`bmw`). The server validates the description (`vk`, `vc`, `vm`); other clients build a "ghost" vehicle from it (never part of their own fleet or save), move it with the driver, and remove it when the driver gets out or leaves. Ghosts have no collision for the local player yet and cannot take passengers. Untested in a real browser.

@@ -26,6 +26,10 @@ export function buildNetState(local) {
   if (typeof local.hold === 'string') out.hold = local.hold;
   if (local.eating && anim === 'sit') out.eat = true;
   if (anim === 'drive' && Number.isInteger(local.veh) && local.veh >= 0 && local.veh < 2) { out.veh = local.veh; out.vh = r(local.vh || 0, 3); out.vv = r(local.vv || 0, 2); out.vs = r(local.vs || 0, 3); }
+  else if (anim === 'drive' && local.veh === 2 && local.vd && (local.vd.k === 'car' || local.vd.k === 'bike') && Number.isInteger(local.vd.c)) {   // a vehicle we bought: describe it so the others can build the same one
+    out.veh = 2; out.vh = r(local.vh || 0, 3); out.vv = r(local.vv || 0, 2); out.vs = r(local.vs || 0, 3);
+    out.vk = local.vd.k; out.vc = local.vd.c; if (local.vd.m) out.vm = local.vd.m;
+  }
   return out;
 }
 
@@ -53,7 +57,7 @@ export class SnapshotBuffer {
     const last = this.items[this.items.length - 1];
     if (last && t <= last.t) t = last.t + 0.01;   // keep strictly increasing
     if (s.tp) this.items.length = 0;              // teleport (character switch…): do not glide across the map
-    this.items.push({ t, x: s.x, y: s.y, z: s.z, yaw: s.yaw, anim: s.anim, seat: s.seat, hugAng: s.hugAng, veh: s.veh, vh: s.vh, vv: s.vv, vs: s.vs, hold: s.hold, eat: s.eat });
+    this.items.push({ t, x: s.x, y: s.y, z: s.z, yaw: s.yaw, anim: s.anim, seat: s.seat, hugAng: s.hugAng, veh: s.veh, vh: s.vh, vv: s.vv, vs: s.vs, hold: s.hold, eat: s.eat, vk: s.vk, vc: s.vc, vm: s.vm });
     if (this.items.length > this.max) this.items.shift();
   }
   /** Interpolated state at time t (clamped to the first/last snapshot — never extrapolates). */
@@ -66,6 +70,6 @@ export class SnapshotBuffer {
     let i = it.length - 2;
     while (i > 0 && it[i].t > t) i--;
     const a = it[i], b = it[i + 1], k = (t - a.t) / (b.t - a.t);
-    return { x: lerp(a.x, b.x, k), y: lerp(a.y, b.y, k), z: lerp(a.z, b.z, k), yaw: lerpAngle(a.yaw, b.yaw, k), anim: a.anim, seat: a.seat, hugAng: a.hugAng, veh: a.veh, vh: Number.isFinite(a.vh) && Number.isFinite(b.vh) ? lerpAngle(a.vh, b.vh, k) : a.vh, vv: a.vv, vs: a.vs, hold: a.hold, eat: a.eat };
+    return { x: lerp(a.x, b.x, k), y: lerp(a.y, b.y, k), z: lerp(a.z, b.z, k), yaw: lerpAngle(a.yaw, b.yaw, k), anim: a.anim, seat: a.seat, hugAng: a.hugAng, veh: a.veh, vh: Number.isFinite(a.vh) && Number.isFinite(b.vh) ? lerpAngle(a.vh, b.vh, k) : a.vh, vv: a.vv, vs: a.vs, hold: a.hold, eat: a.eat, vk: a.vk, vc: a.vc, vm: a.vm };
   }
 }

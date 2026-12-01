@@ -1818,9 +1818,22 @@ const BIKE_SLOTS = [[14.2, 13.2], [15.8, 13.2], [17.4, 13.2], [19.0, 13.2], [20.
 function addVeh(kind, col, n, model) {   // a bought vehicle (n = how many of this kind we already have -> its parking spot)
   const slots = kind === 'car' ? CAR_SLOTS : BIKE_SLOTS, s = slots[n % slots.length];
   const tk = kind === 'car' && model === 'raptor', dr = kind === 'bike' && model === 'dream' && !!HONDA, sp = kind === 'bike' && model === 'bmw' && !!BMW;
-  const v = { ...(tk ? buildTruckModel(col, true) : kind === 'car' ? buildCarModel(col) : buildBikeModel(col, model, true)), x: s[0], z: s[1], h: 0, v: 0, steer: 0, spin: 0, ...(tk ? TRUCK_CFG : kind === 'car' ? CAR_CFG : dr ? DREAM_CFG : sp ? BMW_CFG : BIKE_CFG), slot: s, active: true, key: fleet.length, truck: tk, load: [] };
+  const v = { ...(tk ? buildTruckModel(col, true) : kind === 'car' ? buildCarModel(col) : buildBikeModel(col, model, true)), x: s[0], z: s[1], h: 0, v: 0, steer: 0, spin: 0, ...(tk ? TRUCK_CFG : kind === 'car' ? CAR_CFG : dr ? DREAM_CFG : sp ? BMW_CFG : BIKE_CFG), slot: s, active: true, key: fleet.length, truck: tk, load: [], vinfo: { k: kind, c: col, m: model || '' } };
   fleet.push(v); return v;
 }
+const ghosts = new Map();   // vehicles other players drive that we do not own (built from their description, never part of our own fleet / save)
+function ghostVeh(id, d) {
+  const kind = d.kind === 'bike' ? 'bike' : 'car', model = d.model || '';
+  let g = ghosts.get(id);
+  if (g && (g.vinfo.k !== kind || g.vinfo.c !== d.col || g.vinfo.m !== model)) { dropGhost(id); g = null; }
+  if (!g) {
+    const tk = kind === 'car' && model === 'raptor', dr = kind === 'bike' && model === 'dream' && !!HONDA, sp = kind === 'bike' && model === 'bmw' && !!BMW;
+    g = { ...(tk ? buildTruckModel(d.col, true) : kind === 'car' ? buildCarModel(d.col) : buildBikeModel(d.col, model, true)), x: d.x, z: d.z, h: d.h, v: 0, steer: 0, spin: 0, ...(tk ? TRUCK_CFG : kind === 'car' ? CAR_CFG : dr ? DREAM_CFG : sp ? BMW_CFG : BIKE_CFG), key: -1, truck: tk, load: [], vinfo: { k: kind, c: d.col, m: model }, ghost: true };
+    ghosts.set(id, g);
+  }
+  return g;
+}
+function dropGhost(id) { const g = ghosts.get(id); if (!g) return; scene.remove(g.group); ghosts.delete(id); }
 if (!save.fleet) { save.fleet = []; if (save.carB != null) save.fleet.push({ kind: 'car', col: save.carB }); if (save.bikeB != null) save.fleet.push({ kind: 'bike', col: save.bikeB }); }
 save.fleet.forEach(f => addVeh(f.kind, f.col, fleet.filter(v => !!v.bike === (f.kind === 'bike')).length, f.model));     // vehicles bought earlier
 // every time the game starts, ALL our vehicles (the originals and every one we bought) line up in the parking lot, wherever we left them
@@ -2675,6 +2688,7 @@ function fuelStep(dt) {
 function update(dt) {
   swimming = false;
   allVeh().forEach(v => carStep(v, dt));
+  ghosts.forEach(g => carStep(g, dt));
   cartStep(dt); bananaStep(dt);
   if (driving) { /* camera + position handled in carStep */ } else if (riding) rideStep(); else if (seat) seatStep(dt); else if (hug) hugStep(dt); else {
   const wd = poolDepth(P.x, P.z, P.y), swimNow = wd > 1.05, wadeNow = wd > 0.05 && !swimNow; swimming = swimNow;   // in the pool?
@@ -2861,7 +2875,14 @@ window.VillaGame = {
   getDog: () => ({ x: dog.x, z: dog.z, yaw: dog.yaw, sp: dog.sp, sl: dog.state === 'sleep' || dog.state === 'wake' ? 1 : 0, sn: dog.sniff > 0 ? 1 : 0 }),
   dogFollow(on) { dogNet.follow = !!on; if (!on) dogNet.t = null; },
   setDog(d) { dogNet.t = d; dogNet.at = performance.now(); },
-  driveVehicle(id, k, p) {   // a remote player drives original vehicle k (0 car, 1 bike): move it for them
+  driveVehicle(id, k, p) {   // a remote player drives original vehicle k (0 car, 1 bike), or k = 2: one they bought (a ghost built from their description)
+    if (k === 2) {
+      if (!p || (p.kind !== 'car' && p.kind !== 'bike') || !Number.isInteger(p.col)) return false;
+      const g = ghostVeh(id, p); g.remoteDrv = id; Object.assign(g, { x: p.x, z: p.z, h: p.h, v: p.v, steer: p.steer });
+      if (!g.bike) return {};
+      const sn = Math.sin(g.h), cs = Math.cos(g.h), sz = g.seatZ ?? 0.3;
+      return { seat: { type: 'sit', bike: true, x: g.x - sn * sz, z: g.z - cs * sz, by: g.seatBy ?? 0.28, yaw: g.h - Math.PI, dream: !!g.dream, sport: !!g.sport } };
+    }
     const v = fleet[k]; if (!v || k > 1 || (driving && dv === v) || (v.remoteDrv && v.remoteDrv !== id)) return false;
     v.remoteDrv = id; v.ai = null; Object.assign(v, { x: p.x, z: p.z, h: p.h, v: p.v, steer: p.steer });
     if (!v.bike) return {};
@@ -2873,7 +2894,7 @@ window.VillaGame = {
     return v.bike ? { seat: rideSeatFor(v) } : {};
   },
   unrideVehicle(id, k) { const v = fleet[k]; if (v && v.rider === id) v.rider = null; },
-  releaseVehicle(id, k) { const v = fleet[k]; if (v && v.remoteDrv === id) { v.remoteDrv = null; v.v = 0; } },
+  releaseVehicle(id, k) { if (k === 2) { dropGhost(id); return; } const v = fleet[k]; if (v && v.remoteDrv === id) { v.remoteDrv = null; v.v = 0; } },
   hugState: null, hugPressed: null,   // set by multiplayer/remoteSync.js (hug another player: ask -> they accept)
   toast: msg => toast(msg),
   busy: () => !!(hug || driving || riding || seat || swimming),
@@ -2895,7 +2916,7 @@ window.VillaGame = {
   },
   getLocalState() {   // read-only snapshot of the character this player controls
     const k = me === boy ? 'boy' : 'girl';
-    return { x: P.x, y: P.y, z: P.z, yaw: camera.rotation.y, vx, vz, onGround: P.on, swim: swimming, hold: held ? held.kind : drink ? 'can' + Math.max(0, CAN_COLS.indexOf(drink.col)) : null, eating: !!eating, seated: !!seat, seatIndex: seat ? spots.indexOf(seat) : -1, hugAng: hug ? hug.ang : null, driving: !!driving, ride: riding ? riding.v.key : -1, veh: driving && dv.key <= 1 ? dv.key : -1, vh: driving ? dv.h : 0, vv: driving ? dv.v : 0, vs: driving ? dv.steer : 0, char: k, outfit: outfitNow[k] ?? (save.outfit?.[k] || 0) };
+    return { x: P.x, y: P.y, z: P.z, yaw: camera.rotation.y, vx, vz, onGround: P.on, swim: swimming, hold: held ? held.kind : drink ? 'can' + Math.max(0, CAN_COLS.indexOf(drink.col)) : null, eating: !!eating, seated: !!seat, seatIndex: seat ? spots.indexOf(seat) : -1, hugAng: hug ? hug.ang : null, driving: !!driving, ride: riding ? riding.v.key : -1, veh: driving ? (dv.key <= 1 ? dv.key : 2) : -1, vd: driving && dv.key > 1 ? dv.vinfo : null, vh: driving ? dv.h : 0, vv: driving ? dv.v : 0, vs: driving ? dv.steer : 0, char: k, outfit: outfitNow[k] ?? (save.outfit?.[k] || 0) };
   },
   createAvatar(kind, outfit, name) {   // a remote player's body: same models + same puppet/rig animation as the local characters, driven only by network data
     const list = OUTFITS[kind] ? OUTFITS[kind].list() : [], m = list[outfit] || list[0] || null;
