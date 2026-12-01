@@ -14,7 +14,7 @@
  * The player id is ALWAYS the socket id taken from the connection — a client can only ever move its own character.
  */
 const { RoomManager, RoomError } = require('./roomManager');
-const { validateState, validateDog, validateBaby, validateNeed, validateItem, validateAct, validateDoor, MAX_SPEED } = require('./stateValidator');
+const { validateState, validateDog, validateBaby, validateNeed, validateItem, validateAct, validateShop, validateDoor, MAX_SPEED } = require('./stateValidator');
 
 const RATE_WINDOW_MS = 5000;
 const RATE_MAX_EVENTS = 10;       // any room event
@@ -104,6 +104,7 @@ function attachSocketHandlers(io, manager, log = console, options = {}) {
       socket.emit('roomJoined', { room, you: player, isHost: room.hostId === socket.id });
       const others = manager.getStatesExcept(room.code, socket.id);   // where everyone already is
       if (others.length) socket.emit('playerStates', { code: room.code, states: others });
+      const shopNow = manager.getShop(room.code); if (shopNow) socket.emit('shopState', shopNow);
       socket.emit('babyNeeds', manager.getNeeds(room.code));
       for (const [item, by] of Object.entries(manager.getItems(room.code) || {})) if (by) socket.emit('itemState', { item, by });
       const babyNow = manager.getBaby(room.code); if (babyNow) socket.emit('babyState', babyNow);
@@ -120,6 +121,7 @@ function attachSocketHandlers(io, manager, log = console, options = {}) {
       socket.leave(channel);
       if (!res.roomDeleted) {
         if (res.babyReset) io.to(channel).emit('babyState', res.babyReset);
+        if (res.shopReset) io.to(channel).emit('shopState', { by: null, open: false, c: [] });
         for (const item of res.itemsReset || []) io.to(channel).emit('itemState', { item, by: null });
         io.to(channel).emit('playerLeft', { code: res.code, player: res.player, newHostId: res.newHostId, room: res.room });
       }
@@ -232,6 +234,20 @@ function attachSocketHandlers(io, manager, log = console, options = {}) {
         const code = manager.getRoomCodeOf(socket.id); if (!code) return;
         socket.to(roomChannel(code)).emit('babyAct', { k: v.k, on: v.on, by: socket.id });
       } catch (err) { log.error(`[socket ${socket.id}] babyAct failed:`, err); }
+    });
+
+    const bucket10 = { tokens: 20, last: Date.now() };
+    socket.on('shopState', payload => {
+      try {
+        const now = Date.now();
+        bucket10.tokens = Math.min(20, bucket10.tokens + ((now - bucket10.last) / 1000) * 12);
+        bucket10.last = now;
+        if (bucket10.tokens < 1) return;
+        bucket10.tokens -= 1;
+        const v = validateShop(payload); if (!v.ok) return;
+        const res = manager.setShop(socket.id, v.shop); if (!res) return;
+        socket.to(roomChannel(res.code)).emit('shopState', res.state);
+      } catch (err) { log.error(`[socket ${socket.id}] shopState failed:`, err); }
     });
 
     /* ---- Phase 3f: the dog (only the room host may move it) ---- */

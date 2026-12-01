@@ -1480,8 +1480,10 @@ const NAMES = { girl: ['Srey', 'Bopha', 'Maly', 'Sophea', 'Vanna', 'Nary'], boy:
 const pick = a => a[Math.floor(Math.random() * a.length)];
 const toast = msg => { const el = $('toast'); el.textContent = msg; el.classList.add('show'); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove('show'), 2600); };
 const canShop = () => !driving && !seat && !hug && Math.abs(P.y) < 1 && P.x > 0.2 && P.x < 6.3 && P.z > 108.9 && P.z < 110.6;  // behind the counter
+const shopNet = { owner: null, custs: new Map(), at: 0 };   // multiplayer: somebody else runs the coffee shop; their customers are mirrored here
 function toggleShop() {
   if (!canShop()) return;
+  if (shopNet.owner && !shop.open) { toast('មានអ្នកលេងផ្សេងកំពុងបើកហាងរួចហើយ'); return; }
   shop.open = !shop.open; shop.next = 3;                       // first customer arrives after a few seconds
   const m = openSign.material[5]; m.map = shop.open ? signOpen : signClosed; m.needsUpdate = true;
   if (!shop.open && shop.barista) { shop.barista.resume(); shop.barista = null; }   // shop closed: the barista goes back to normal
@@ -1495,10 +1497,12 @@ const addCafeSet = (x, z, list) => [[z - 0.8, Math.PI], [z + 0.8, 0]].forEach(([
 [[-1.5, 105.6], [7.2, 105.6]].forEach(([x, z]) => addCafeSet(x, z, cafeIn));
 [[-9, 99.5], [-3.5, 98.5], [10, 98.5], [16, 99.5]].forEach(([x, z]) => addCafeSet(x, z, cafeOut));
 
+let shopNid = 0;
 function spawnCustomer() {
   const kind = Math.random() < 0.5 ? 'girl' : 'boy', look = pick(LOOKS[kind]), name = pick(NAMES[kind]);
   const [sx, sz] = pick([[3, 90], [-12, 97], [18, 97]]);
   const c = createCharacter({ ...common, kind, name, look, at: [sx, sz] });
+  c.nid = ++shopNid; c.kindName = kind;
   const door = doors.find(d => Math.abs(d.pos.x - 3) < 0.3 && Math.abs(d.pos.z - 103.5) < 0.3);
   // pick a free chair (inside or outside, random) and reserve it
   const inside = Math.random() < 0.5, free = l => l.filter(s => !s.taken);
@@ -1511,7 +1515,7 @@ function spawnCustomer() {
     const d = Math.min(9, ...shop.custs.map(o => o.wp ? Math.hypot(o.wp[0] - cand[0], o.wp[1] - cand[1]) : 9));
     if (d > best) { best = d; wp = cand; }
   }
-  c.wp = wp; shop.custs.push(c);
+  c.wp = wp; c.seatSpot = seat; shop.custs.push(c);
   const ox = 2.6 + Math.random() * 1.6, stay = 10 + Math.random() * 10, tag = 'Enjoying coffee ☕';
   const pts = [
     { x: 3, z: 101.7 },
@@ -1519,7 +1523,7 @@ function spawnCustomer() {
     { x: wp[0], z: wp[1], face: 0, tag: 'Waiting in line', arrive: () => shop.queue.push(c),
       until: () => shop.queue[0] === c && !shop.busy, after: () => { shop.queue.shift(); shop.busy = true; } },
     { x: ox, z: 107.4, face: 0, wait: 3.5, tag: 'Ordering ☕',
-      after: () => { shop.busy = false; c.setCup(true); const item = pick(MENU); save.money += item[1]; save.served = ++shop.served; saveGame(); updateMoney(true); toast(name + ' ទិញ ' + item[0] + ' +' + fmt(item[1]) + ' 💰'); } },
+      after: () => { shop.busy = false; c.setCup(true); c.hasCup = true; const item = pick(MENU); save.money += item[1]; save.served = ++shop.served; saveGame(); updateMoney(true); toast(name + ' ទិញ ' + item[0] + ' +' + fmt(item[1]) + ' 💰'); } },
   ];
   if (seat && cafeIn.includes(seat)) pts.push({ x: seat.ex, z: seat.ez, sit: seat, dur: stay, tag }, { x: 3, z: 105.2 }, { x: 3, z: 102.3, door });  // sit inside, then leave
   else if (seat) pts.push({ x: 3, z: 105.2 }, { x: 3, z: 102.3, door }, { x: seat.ex, z: seat.ez, sit: seat, dur: stay, tag });                      // sit outside
@@ -1527,7 +1531,24 @@ function spawnCustomer() {
   pts.push({ x: 3, z: 92 }, { x: 3, z: 74 });                                                                                                          // walk away down the road
   c.script(pts, () => { c.dispose(); shop.custs.splice(shop.custs.indexOf(c), 1); });
 }
+function shopRemoteStep(dt) {   // mirror the customers of the player who runs the shop (picture only: no money, no AI)
+  const k = 1 - Math.exp(-dt * 10);
+  for (const [id, e] of shopNet.custs) {
+    const t = e.t; if (!e.av) continue;
+    const ox = e.x, oz = e.z;
+    if (Math.hypot(t.x - e.x, t.z - e.z) > 12) { e.x = t.x; e.z = t.z; } else { e.x += (t.x - e.x) * k; e.z += (t.z - e.z) * k; }
+    let df = t.yaw - e.yaw; df = Math.atan2(Math.sin(df), Math.cos(df)); e.yaw += df * Math.min(1, dt * 8);
+    const seatObj = t.s >= 0 ? spots[t.s] || null : null;
+    const vx = dt > 0 && !seatObj ? (e.x - ox) / dt : 0, vz = dt > 0 && !seatObj ? (e.z - oz) / dt : 0;
+    if (e.av.setCup) e.av.setCup(!!t.cup);
+    e.av.drive(dt, { x: e.x, y: seatObj ? seatObj.by : 0, z: e.z, vx: Math.abs(vx) < 12 ? vx : 0, vz: Math.abs(vz) < 12 ? vz : 0, yaw: e.yaw - Math.PI, seat: seatObj, swim: false, swimY: 0, eating: false, hug: null });
+  }
+  if (shopNet.custs.size && performance.now() - shopNet.at > 3000) shopNetClear();   // the owner went quiet: remove the pictures
+}
+function shopNetClear() { for (const e of shopNet.custs.values()) if (e.av) disposeRemote(e.av); shopNet.custs.clear(); }
+const disposeRemote = av => { try { window.VillaGame.disposeAvatar(av); } catch (e) { /* already gone */ } };
 function shopStep(dt) {
+  shopRemoteStep(dt);
   if (shop.barista) shop.barista.setBusy(shop.busy);
   [...shop.custs].forEach(c => c.update(dt));
   if (shop.open && shop.custs.length < 4) {                  // new customers keep arriving, even while others are still drinking
@@ -2729,6 +2750,22 @@ window.VillaGame = {
     const g = baby.grp.group; rAct.kind = k; rAct.t = 0;
     if (k === 'feed') { const h = new THREE.Group(), m = makeBottle(); m.position.y = -BOTTLE_H; h.add(m); h.position.set(0, g.userData.mouthY ?? 0.178, g.userData.mouthZ ?? 0.125); h.rotation.x = 2.215; g.add(h); rAct.objs = [h]; rAct.milk = [m.userData.milk]; }
     else { const b = makeBear(); b.scale.setScalar(0.6); b.position.set(0, 0.15, 0.03); g.add(b); rAct.objs = [b]; }
+  },
+  getShop() {   // what the others should see of OUR coffee shop (null = not running one)
+    if (!shop.open && !shop.custs.length) return null;
+    return { open: shop.open, c: shop.custs.slice(0, 6).map(c => { const p = c.getPose(), sit = c.isSeated && c.isSeated() && c.seatSpot ? spots.indexOf(c.seatSpot) : -1; return { i: c.nid, x: p.x, z: p.z, yaw: p.ang, k: c.kindName, s: sit, cup: !!c.hasCup }; }) };
+  },
+  setShop(d) {   // another player's coffee shop: the OPEN sign and their customers
+    const on = !!d && (d.open || (d.c && d.c.length));
+    shopNet.owner = on ? d.by : null; shopNet.at = performance.now();
+    const m = openSign.material[5]; m.map = (d && d.open) || shop.open ? signOpen : signClosed; m.needsUpdate = true;
+    const seen = new Set();
+    for (const o of (on ? d.c : [])) {
+      seen.add(o.i); let e = shopNet.custs.get(o.i);
+      if (!e) { e = { av: null, x: o.x, z: o.z, yaw: o.yaw, t: o }; try { e.av = this.createAvatar(o.k, 0, 'Guest'); } catch (err) { e.av = null; } shopNet.custs.set(o.i, e); }
+      e.t = o;
+    }
+    for (const [id, e] of [...shopNet.custs]) if (!seen.has(id)) { if (e.av) disposeRemote(e.av); shopNet.custs.delete(id); }
   },
   setItemState(d, selfId) {   // the room's word about the bottle / bear: carried by somebody else, or back home
     if (!d) { for (const k of ['bottle', 'bear']) itemNetDrop(k); return; }

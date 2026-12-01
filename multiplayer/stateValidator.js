@@ -74,6 +74,21 @@ function validateAct(raw) {
   return { ok: true, k: raw.k, on: raw.on };
 }
 
+/** The coffee shop of the player who opened it: { open, c: [{ i id, x, z, yaw, k 'girl'|'boy', s seat index or -1, cup }] } (at most 6 customers). */
+function validateShop(raw) {
+  if (raw === null || typeof raw !== 'object' || Array.isArray(raw) || typeof raw.open !== 'boolean' || !Array.isArray(raw.c) || raw.c.length > 6) return { ok: false, reason: 'bad-shop' };
+  const c = [];
+  for (const o of raw.c) {
+    if (o === null || typeof o !== 'object' || !Number.isInteger(o.i) || o.i < 0 || o.i > 1e6 || ![o.x, o.z, o.yaw].every(isNum)) return { ok: false, reason: 'bad-customer' };
+    if (o.x < WORLD.minX || o.x > WORLD.maxX || o.z < WORLD.minZ || o.z > WORLD.maxZ) return { ok: false, reason: 'out-of-bounds' };
+    if (!CHARS.includes(o.k)) return { ok: false, reason: 'bad-customer' };
+    const s = o.s === undefined || o.s === null ? -1 : o.s;
+    if (!Number.isInteger(s) || s < -1 || s >= MAX_SEATS) return { ok: false, reason: 'bad-customer' };
+    c.push({ i: o.i, x: round(o.x, 2), z: round(o.z, 2), yaw: round(Math.atan2(Math.sin(o.yaw), Math.cos(o.yaw)), 3), k: o.k, s, cup: o.cup ? 1 : 0 });
+  }
+  return { ok: true, shop: { open: raw.open, c } };
+}
+
 const ITEMS = Object.freeze(['bottle', 'bear']);   // single shared objects somebody can carry
 /** Item actions: { item: 'bottle'|'bear', act: 'pick'|'home' }. */
 function validateItem(raw) {
@@ -104,4 +119,4 @@ function validateDoor(raw) {
   return { ok: true, door: { i, open } };
 }
 
-module.exports = { validateState, validateDog, validateBaby, validateNeed, validateItem, validateAct, validateDoor, MAX_DOORS, MAX_SEATS, WORLD, ANIMS, CHARS, MAX_SPEED, MAX_OUTFIT };
+module.exports = { validateState, validateDog, validateBaby, validateNeed, validateItem, validateAct, validateShop, validateDoor, MAX_DOORS, MAX_SEATS, WORLD, ANIMS, CHARS, MAX_SPEED, MAX_OUTFIT };

@@ -21,7 +21,7 @@ Env: PORT, MAX_PLAYERS_PER_ROOM (default 8), CORS_ORIGIN (only if the page is ho
 - Dropped connection -> the client reconnects automatically and tries to rejoin the same room code.
 
 ## Not synchronised yet (later phases)
-Bought vehicles (only the starting car and motorbike are synchronised; someone driving a bought one appears hidden), NPCs, shop, held food bowls.
+Bought vehicles (only the starting car and motorbike are synchronised; someone driving a bought one appears hidden), NPCs, held food bowls.
 
 **Hugging (phase 3c):** stand within ~3 m of another player and press ឱប (H). They get a "ចង់ឱប" notice and press ឱបត្រឡប់ within 8 s; the server only relays an accept if a request exists, so nobody can be hugged without agreeing. Untested in a real browser.
 
@@ -49,3 +49,5 @@ A player sitting on a chair or lying in a bed (F key) is shown in that pose to t
 **Bottle and bear (phase 3i):** each is one shared object. Whoever picks it up carries it (others see it in their hand); nobody else can take it until it is put back or the carrier leaves. Bowls of food and cans are still per-player.
 
 **Feeding / playing (phase 3j):** when a player starts or stops feeding the baby or playing with the bear, the others see the baby drink from the bottle (milk going down) or play with the teddy — only while the baby is lying in a bed. It is a picture only; the result (the baby is full / happy) is the shared need from phase 3h.
+
+**Coffee shop (phase 3k):** the player who opens the shop owns it: the others see the OPEN sign and the customers walking in, queuing, sitting and drinking (picture only; the money and the order list stay with the owner). Only one shop can run per room; if the owner leaves it closes for everybody.

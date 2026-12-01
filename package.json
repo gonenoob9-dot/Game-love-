@@ -1,12 +1,12 @@
 {
   "name": "villa-explorer-multiplayer",
-  "version": "1.0.0-phase3j",
+  "version": "1.0.0-phase3k",
   "description": "Villa Explorer \u2014 Three.js game with a Socket.IO private-room multiplayer server",
   "main": "server.js",
   "private": true,
   "scripts": {
     "start": "node server.js",
-    "test": "node test/roomManager.test.js && node test/socketHandlers.test.js && node test/multiplayerSync.test.js && node test/clientSync.test.js && node test/doorSync.test.js && node test/seatSync.test.js && node test/hugSync.test.js && node test/vehicleSync.test.js && node test/dogSync.test.js && node test/babySync.test.js && node test/babyNeedSync.test.js && node test/itemSync.test.js && node test/actSync.test.js && node test/realSocket.test.js"
+    "test": "node test/roomManager.test.js && node test/socketHandlers.test.js && node test/multiplayerSync.test.js && node test/clientSync.test.js && node test/doorSync.test.js && node test/seatSync.test.js && node test/hugSync.test.js && node test/vehicleSync.test.js && node test/dogSync.test.js && node test/babySync.test.js && node test/babyNeedSync.test.js && node test/itemSync.test.js && node test/actSync.test.js && node test/shopSync.test.js && node test/realSocket.test.js"
   },
   "engines": {
     "node": ">=18"
