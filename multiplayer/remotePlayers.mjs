@@ -132,7 +132,8 @@ export class RemotePlayers {
         if (r === false) this._unride(e); else { e.rveh = wantRide; hide = true; if (r && r.seat) { vehSeat = r.seat; hide = false; } }
       }
       const holdKey = s.eat ? 'spoon' : (typeof s.hold === 'string' ? s.hold : null);   // a bowl / can in the hands, or the spoon while eating
-      if (e.holdKey !== holdKey) { e.holdKey = holdKey; try { if (this.bridge.makeHold && e.avatar.setHold) e.avatar.setHold(holdKey ? this.bridge.makeHold(holdKey) : null); } catch (err) { this.log.error('[remote] hold failed', err); } }
+      if (!holdKey && e.holdClear > 0 && e.avatar.setHold) { e.holdClear--; try { e.avatar.setHold(null); } catch (err) { /* ignore */ } }   // belt and braces: keep clearing the hands for a few frames after putting something down
+      if (e.holdKey !== holdKey) { e.holdClear = holdKey ? 0 : 12; e.holdKey = holdKey; try { if (this.bridge.makeHold && e.avatar.setHold) e.avatar.setHold(holdKey ? this.bridge.makeHold(holdKey) : null); } catch (err) { this.log.error('[remote] hold failed', err); } }
       if (e.avatar.group) e.avatar.group.visible = !hide;
       e.avatar.drive(dt, {
         x: s.x, y: s.y, z: s.z, vx: idle ? 0 : e.vx, vz: idle ? 0 : e.vz, yaw: s.yaw,
