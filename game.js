@@ -1467,7 +1467,7 @@ const FUEL_KEY = 'villaGame.fuel.v1';   // fuel levels also live under their own
 const saveGame = () => { try { save.fuel = fleet.map(v => Math.round((v.fuel === undefined ? 1 : v.fuel) * 1000) / 1000); localStorage.setItem(SAVE_KEY, JSON.stringify(walletNet.on ? { ...save, money: walletNet.personal } : save)); localStorage.setItem(FUEL_KEY, JSON.stringify(save.fuel)); } catch (e) { /* storage unavailable */ } };
 const fmt = c => '$' + (c / 100).toFixed(2);
 function updateMoney(pop) {
-  $('moneyAmt').textContent = fmt(save.money);
+  $('moneyAmt').textContent = (walletNet.on ? '🤝 ' : '') + fmt(save.money);   // 🤝 = the room's shared wallet
   if (pop) { const el = $('money'); el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop'); }
 }
 updateMoney();
@@ -2768,9 +2768,9 @@ window.VillaGame = {
     }
     for (const [id, e] of [...shopNet.custs]) if (!seen.has(id)) { if (e.av) disposeRemote(e.av); shopNet.custs.delete(id); }
   },
-  walletEnter() { walletNet.on = true; walletNet.personal = save.money; walletNet.known = null; toast('💰 កាបូបរួមក្នុងបន្ទប់'); },
-  walletTotal: () => { walletNet.known = save.money; return save.money; },   // the host seeds the room wallet with its own money
-  walletDelta() { if (!walletNet.on || walletNet.known === null || save.money === walletNet.known) return 0; const d = save.money - walletNet.known; walletNet.known = save.money; return d; },
+  walletEnter() { walletNet.on = true; walletNet.personal = save.money; walletNet.known = null; updateMoney(false); toast('💰 កាបូបរួមក្នុងបន្ទប់'); },
+  walletTotal: () => { save.money = Math.round(save.money); walletNet.known = save.money; return save.money; },   // the host seeds the room wallet with its own money
+  walletDelta() { if (!walletNet.on || walletNet.known === null || save.money === walletNet.known) return 0; const d = Math.round(save.money - walletNet.known); if (!d) return 0; walletNet.known += d; return d; },   // whole cents only (the server rejects fractions)
   walletUnsent(d) { if (walletNet.known !== null) walletNet.known -= d; },   // the message could not be sent: try again next time
   setWallet(total) {   // the room's total: ours plus whatever we changed since our last message
     if (!walletNet.on) return;
