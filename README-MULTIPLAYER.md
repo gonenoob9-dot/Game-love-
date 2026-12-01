@@ -47,3 +47,5 @@ A player sitting on a chair or lying in a bed (F key) is shown in that pose to t
 **Baby needs (phase 3h):** the room host decides when the baby gets hungry or wants to play; everybody hears it and sees the same need. Whoever feeds / plays with it satisfies it for the whole room (anyone mid-feeding is stopped). The bottle and the bear themselves are still per-player.
 
 **Bottle and bear (phase 3i):** each is one shared object. Whoever picks it up carries it (others see it in their hand); nobody else can take it until it is put back or the carrier leaves. Bowls of food and cans are still per-player.
+
+**Feeding / playing (phase 3j):** when a player starts or stops feeding the baby or playing with the bear, the others see the baby drink from the bottle (milk going down) or play with the teddy — only while the baby is lying in a bed. It is a picture only; the result (the baby is full / happy) is the shared need from phase 3h.

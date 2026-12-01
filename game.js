@@ -2115,6 +2115,8 @@ function cookAction() {
 }
 
 /* ---- carry served food and put it on the dining table ---- */
+const rAct = { kind: null, t: 0, objs: [], milk: [] };   // multiplayer: somebody else is feeding / playing with the baby (picture only)
+function rActStop() { rAct.objs.forEach(o => o.removeFromParent()); rAct.kind = null; rAct.objs = []; rAct.milk = []; }
 let drink = null, drinkAnim = null;                                    // a can taken from the fridge / drinking animation
 let held = null;                                                      // { kind: 'rice' | 'soup' } carried in the hands
 const tableItems = [];
@@ -2319,10 +2321,10 @@ function cryUpdate(on, dist) {
 function startFeed() {
   const hs = [], onBed = baby.state === 'bed', targets = onBed ? [baby.grp.group] : [baby.tp.group, baby.fp.group];
   for (const tg of targets) { const h = new THREE.Group(), m = makeBottle(); m.position.y = -BOTTLE_H; h.add(m); h.position.set(0, tg.userData.mouthY ?? 0.178, tg.userData.mouthZ ?? 0.125); h.rotation.x = 2.215; tg.add(h); hs.push([h, m.userData.milk]); }   // nipple at the baby's mouth
-  feed = { t: 0, dur: 6, hs }; bottle.state = 'feeding'; refreshHeld(); toast('🍼 កូនកំពុងបៅ... ❤️');
+  if (window.VillaGame && window.VillaGame.actChanged) window.VillaGame.actChanged('feed', true); feed = { t: 0, dur: 6, hs }; bottle.state = 'feeding'; refreshHeld(); toast('🍼 កូនកំពុងបៅ... ❤️');
 }
 function endFeed(ok) {
-  if (!feed) return; feed.hs.forEach(([h]) => h.removeFromParent()); feed = null;
+  if (!feed) return; feed.hs.forEach(([h]) => h.removeFromParent()); feed = null; if (window.VillaGame && window.VillaGame.actChanged) window.VillaGame.actChanged('feed', false);
   if (ok) { baby.hungry = false; baby.nextH = 80 + Math.random() * 120; if (window.VillaGame && window.VillaGame.needChanged) window.VillaGame.needChanged('h', false); bottle.state = 'home'; bottle.model.visible = true; if (window.VillaGame && window.VillaGame.itemChanged) window.VillaGame.itemChanged('bottle', 'home'); toast('😊 កូនឆ្អែតហើយ! ដបត្រឡប់ទៅផ្ទះបាយវិញ'); }
   else { bottle.state = 'held'; toast('🍼 ឈប់បៅ'); }
   refreshHeld();
@@ -2340,10 +2342,10 @@ function bottleAction() {
 function startPlay() {
   const bs = [], g = baby.grp.group;
   const b = makeBear(); b.scale.setScalar(0.6); b.position.set(0, 0.15, 0.03); g.add(b); bs.push(b);
-  play = { t: 0, dur: 8, bs }; bear.state = 'playing'; refreshHeld(); toast('🧸 កូនកំពុងលេងតុក្កតា... 😄');
+  if (window.VillaGame && window.VillaGame.actChanged) window.VillaGame.actChanged('play', true); play = { t: 0, dur: 8, bs }; bear.state = 'playing'; refreshHeld(); toast('🧸 កូនកំពុងលេងតុក្កតា... 😄');
 }
 function endPlay(ok) {
-  if (!play) return; play.bs.forEach(b => b.removeFromParent()); play = null;
+  if (!play) return; play.bs.forEach(b => b.removeFromParent()); play = null; if (window.VillaGame && window.VillaGame.actChanged) window.VillaGame.actChanged('play', false);
   if (ok) { baby.wantP = false; baby.nextP = 60 + Math.random() * 120; if (window.VillaGame && window.VillaGame.needChanged) window.VillaGame.needChanged('p', false); bear.state = 'home'; bear.model.visible = true; if (window.VillaGame && window.VillaGame.itemChanged) window.VillaGame.itemChanged('bear', 'home'); toast('😄 កូនសប្បាយហើយ! តុក្កតាត្រឡប់ទៅលើតុវិញ'); }
   else { bear.state = 'held'; toast('🧸 ឈប់លេង'); }
   refreshHeld();
@@ -2374,7 +2376,14 @@ function babyStep(dt) {
   if (!baby.hungry && !feed && !play && !dogNet.follow) { baby.nextH -= dt; if (baby.nextH <= 0) { baby.hungry = true; baby.cryT = 4; if (window.VillaGame && window.VillaGame.needChanged) window.VillaGame.needChanged('h', true); toast('👶 កូនឃ្លានទឹកដោះគោហើយ! 🍼 (ដបនៅលើតុក្នុងផ្ទះបាយ)'); } }
   if (!baby.hungry && !feed && !play && !baby.wantP && !dogNet.follow) { baby.nextP -= dt; if (baby.nextP <= 0) { baby.wantP = true; if (window.VillaGame && window.VillaGame.needChanged) window.VillaGame.needChanged('p', true); toast('👶 កូនចង់លេងតុក្កតា! 🧸 (នៅលើតុឈើក្បែរគ្រែ)'); } }
   const bp = baby.state === 'bed' ? baby.grp.group.position : P;
-  cryUpdate(baby.hungry && !feed, Math.hypot(P.x - bp.x, (P.y - bp.y) * 1.5, P.z - bp.z));
+  if (rAct.kind) {   // somebody else is feeding / playing: show it on our copy of the baby (they decide when it ends)
+    rAct.t += dt;
+    if (baby.state !== 'bed' || feed || play || rAct.t > 12) rActStop();
+    else if (rAct.kind === 'feed') { const lv = Math.max(0.08, 1 - rAct.t / 6); rAct.milk.forEach(m => m.scale.y = lv); }
+    else rAct.objs.forEach(b => { b.position.y = 0.15 + Math.abs(Math.sin(rAct.t * 4)) * 0.025; b.rotation.z = Math.sin(rAct.t * 5) * 0.25; });
+  }
+  const rFeed = rAct.kind === 'feed', rPlay = rAct.kind === 'play';
+  cryUpdate(baby.hungry && !feed && !rFeed, Math.hypot(P.x - bp.x, (P.y - bp.y) * 1.5, P.z - bp.z));
   if (feed) {
     feed.t += dt; const lv = Math.max(0.08, 1 - feed.t / feed.dur); feed.hs.forEach(([, milk]) => milk.scale.y = lv);
     const far = baby.state === 'bed' && Math.hypot(P.x - bp.x, P.z - bp.z) > 3.2;
@@ -2384,7 +2393,7 @@ function babyStep(dt) {
     play.t += dt; play.bs.forEach(b => { b.position.y = 0.15 + Math.abs(Math.sin(play.t * 4)) * 0.025; b.rotation.z = Math.sin(play.t * 5) * 0.25; });
     if (baby.state !== 'bed' || Math.hypot(P.x - bp.x, P.z - bp.z) > 3.2) endPlay(false); else if (play.t >= play.dur) endPlay(true);
   }
-  const mode = feed ? 'feed' : baby.hungry ? 'cry' : play ? 'play' : 'calm';
+  const mode = feed || rFeed ? 'feed' : baby.hungry ? 'cry' : play || rPlay ? 'play' : 'calm';
   const anim = B => {
     const cry = mode === 'cry', pl = mode === 'play', amp = cry ? 2.4 : pl ? 2 : mode === 'feed' ? 0.5 : 1, spd = cry ? 2.2 : pl ? 1.8 : 1;
     B.torso.scale.set(1 + Math.sin(t * 2.2 * spd) * (cry ? 0.06 : 0.03), 1, 1 + Math.sin(t * 2.2 * spd) * (cry ? 0.06 : 0.03)); B.head.rotation.z = Math.sin(t * (cry ? 8 : 0.7)) * (cry ? 0.12 : 0.06);
@@ -2713,7 +2722,14 @@ function loop() {
 window.VillaGame = {
   frame: null,   // set by multiplayer/remoteSync.js; called once per rendered frame with dt
   doorChanged: null,   // set by multiplayer/remoteSync.js; called when THIS player opens/closes a door
-  babyChanged: null, needChanged: null, itemChanged: null,
+  babyChanged: null, needChanged: null, itemChanged: null, actChanged: null,
+  setBabyAct(k, on) {   // another player started / stopped feeding or playing with the baby
+    rActStop();
+    if (!on || baby.state !== 'bed' || feed || play) return;
+    const g = baby.grp.group; rAct.kind = k; rAct.t = 0;
+    if (k === 'feed') { const h = new THREE.Group(), m = makeBottle(); m.position.y = -BOTTLE_H; h.add(m); h.position.set(0, g.userData.mouthY ?? 0.178, g.userData.mouthZ ?? 0.125); h.rotation.x = 2.215; g.add(h); rAct.objs = [h]; rAct.milk = [m.userData.milk]; }
+    else { const b = makeBear(); b.scale.setScalar(0.6); b.position.set(0, 0.15, 0.03); g.add(b); rAct.objs = [b]; }
+  },
   setItemState(d, selfId) {   // the room's word about the bottle / bear: carried by somebody else, or back home
     if (!d) { for (const k of ['bottle', 'bear']) itemNetDrop(k); return; }
     const o = d.item === 'bottle' ? bottle : d.item === 'bear' ? bear : null; if (!o) return;
@@ -2735,7 +2751,8 @@ window.VillaGame = {
   },
   getHeldItems: () => [bottle.state !== 'home' && bottle.state !== 'remote' ? 'bottle' : null, bear.state !== 'home' && bear.state !== 'remote' ? 'bear' : null].filter(Boolean),
   getNeeds: () => ({ h: baby.hungry, p: baby.wantP }),
-  setBabyNeed(k, on, silent) {   // the room's word: the baby got hungry / wants to play, or somebody satisfied it
+  setBabyNeed(k, on, silent) {
+    if (!on && ((k === 'h' && rAct.kind === 'feed') || (k === 'p' && rAct.kind === 'play'))) rActStop();   // the room's word: the baby got hungry / wants to play, or somebody satisfied it
     if (k === 'h') {
       if (on && !baby.hungry) { baby.hungry = true; baby.cryT = 4; if (!silent) toast('👶 កូនឃ្លានទឹកដោះគោហើយ! 🍼 (ដបនៅលើតុក្នុងផ្ទះបាយ)'); }
       else if (!on && baby.hungry) { baby.hungry = false; baby.nextH = 80 + Math.random() * 120; if (feed) endFeed(false); if (!silent) toast('😊 មានគេឱ្យកូនបៅរួចហើយ'); }

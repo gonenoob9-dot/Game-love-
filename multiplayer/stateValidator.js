@@ -67,6 +67,13 @@ function validateNeed(raw) {
   return { ok: true, k: raw.k, on: raw.on };
 }
 
+/** Baby activity started/stopped by another player (visual only): { k: 'feed'|'play', on: boolean }. */
+function validateAct(raw) {
+  if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) return { ok: false, reason: 'not-an-object' };
+  if ((raw.k !== 'feed' && raw.k !== 'play') || typeof raw.on !== 'boolean') return { ok: false, reason: 'bad-act' };
+  return { ok: true, k: raw.k, on: raw.on };
+}
+
 const ITEMS = Object.freeze(['bottle', 'bear']);   // single shared objects somebody can carry
 /** Item actions: { item: 'bottle'|'bear', act: 'pick'|'home' }. */
 function validateItem(raw) {
@@ -97,4 +104,4 @@ function validateDoor(raw) {
   return { ok: true, door: { i, open } };
 }
 
-module.exports = { validateState, validateDog, validateBaby, validateNeed, validateItem, validateDoor, MAX_DOORS, MAX_SEATS, WORLD, ANIMS, CHARS, MAX_SPEED, MAX_OUTFIT };
+module.exports = { validateState, validateDog, validateBaby, validateNeed, validateItem, validateAct, validateDoor, MAX_DOORS, MAX_SEATS, WORLD, ANIMS, CHARS, MAX_SPEED, MAX_OUTFIT };

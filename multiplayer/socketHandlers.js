@@ -14,7 +14,7 @@
  * The player id is ALWAYS the socket id taken from the connection — a client can only ever move its own character.
  */
 const { RoomManager, RoomError } = require('./roomManager');
-const { validateState, validateDog, validateBaby, validateNeed, validateItem, validateDoor, MAX_SPEED } = require('./stateValidator');
+const { validateState, validateDog, validateBaby, validateNeed, validateItem, validateAct, validateDoor, MAX_SPEED } = require('./stateValidator');
 
 const RATE_WINDOW_MS = 5000;
 const RATE_MAX_EVENTS = 10;       // any room event
@@ -218,6 +218,20 @@ function attachSocketHandlers(io, manager, log = console, options = {}) {
         if (res.ok) socket.to(roomChannel(res.code)).emit('itemState', { item: v.item, by: res.by });
         else socket.emit('itemState', { item: v.item, by: res.by, reject: true });
       } catch (err) { log.error(`[socket ${socket.id}] itemAction failed:`, err); }
+    });
+
+    const bucket9 = { tokens: 8, last: Date.now() };
+    socket.on('babyAct', payload => {   // purely visual: relayed to the room, nothing is stored
+      try {
+        const now = Date.now();
+        bucket9.tokens = Math.min(8, bucket9.tokens + ((now - bucket9.last) / 1000) * 3);
+        bucket9.last = now;
+        if (bucket9.tokens < 1) return;
+        bucket9.tokens -= 1;
+        const v = validateAct(payload); if (!v.ok) return;
+        const code = manager.getRoomCodeOf(socket.id); if (!code) return;
+        socket.to(roomChannel(code)).emit('babyAct', { k: v.k, on: v.on, by: socket.id });
+      } catch (err) { log.error(`[socket ${socket.id}] babyAct failed:`, err); }
     });
 
     /* ---- Phase 3f: the dog (only the room host may move it) ---- */
