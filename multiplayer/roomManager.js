@@ -29,6 +29,8 @@ function parsePositiveInt(value, fallback) {
   return Number.isFinite(n) && n > 0 ? n : fallback;
 }
 
+const POT_SECS = [20, 30];   // rice, soup (same numbers as the game)
+
 class RoomManager {
   /**
    * @param {{maxPlayers?: number, maxRooms?: number}} [options]
@@ -92,7 +94,7 @@ class RoomManager {
     }
     const code = this._generateCode();
     const player = { id: playerId, name: RoomManager.sanitizeName(name, playerId), joinedAt: Date.now(), state: null };
-    const room = { code, hostId: playerId, createdAt: Date.now(), players: new Map([[playerId, player]]), dirty: new Set(), doors: new Set(), dog: null, baby: null, needs: { h: 0, p: 0 }, items: { bottle: null, bear: null }, shop: null, money: null, table: {} };
+    const room = { code, hostId: playerId, createdAt: Date.now(), players: new Map([[playerId, player]]), dirty: new Set(), doors: new Set(), dog: null, baby: null, needs: { h: 0, p: 0 }, items: { bottle: null, bear: null }, shop: null, money: null, table: {}, pots: [{ state: 'idle', left: 0, at: 0 }, { state: 'idle', left: 0, at: 0 }], fridge: false };
     this.rooms.set(code, room);
     this.playerRoom.set(playerId, code);
     return { room: this._snapshot(room), player: { id: player.id, name: player.name } };
@@ -264,6 +266,29 @@ class RoomManager {
     return { ok: true, code };
   }
   getTable(code) { const room = this.rooms.get(code); return room ? Object.entries(room.table).map(([slot, kind]) => ({ slot: +slot, kind })) : []; }
+  /* ---- kitchen: the two stove pots (rice 20 s, soup 30 s; 2 servings each) and the fridge door ---- */
+  static _potView(pot, i, now) {
+    if (pot.state === 'cooking' && now - pot.at >= POT_SECS[i] * 1000) { pot.state = 'done'; pot.left = 2; }   // the server keeps the clock: nobody needs to report "done"
+    return { pot: i, state: pot.state, left: pot.left, t: pot.state === 'cooking' ? Math.max(0, Math.round((POT_SECS[i] - (now - pot.at) / 1000) * 10) / 10) : 0 };
+  }
+  potAction(playerId, i, act, now = Date.now()) {
+    const code = this.playerRoom.get(playerId);
+    const room = code && this.rooms.get(code);
+    if (!room) return { ok: false, code: null };
+    const pot = room.pots[i]; RoomManager._potView(pot, i, now);
+    let ok = false;
+    if (act === 'start' && pot.state === 'idle') { pot.state = 'cooking'; pot.at = now; ok = true; }
+    else if (act === 'serve' && pot.state === 'done' && pot.left > 0) { pot.left--; if (pot.left <= 0) pot.state = 'idle'; ok = true; }
+    return { ok, code, view: RoomManager._potView(pot, i, now) };
+  }
+  getPots(code, now = Date.now()) { const room = this.rooms.get(code); return room ? room.pots.map((p, i) => RoomManager._potView(p, i, now)) : []; }
+  setFridge(playerId, open) {
+    const code = this.playerRoom.get(playerId);
+    const room = code && this.rooms.get(code);
+    if (!room) return null;
+    room.fridge = open; return code;
+  }
+  getFridge(code) { const room = this.rooms.get(code); return !!(room && room.fridge); }
   getShop(code) { const room = this.rooms.get(code); return room ? room.shop : null; }
   getItems(code) { const room = this.rooms.get(code); return room ? { ...room.items } : null; }
   getNeeds(code) { const room = this.rooms.get(code); return room ? { ...room.needs } : null; }

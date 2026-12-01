@@ -21,7 +21,7 @@ Env: PORT, MAX_PLAYERS_PER_ROOM (default 8), CORS_ORIGIN (only if the page is ho
 - Dropped connection -> the client reconnects automatically and tries to rejoin the same room code.
 
 ## Not synchronised yet (later phases)
-Bought vehicles (only the starting car and motorbike are synchronised; someone driving a bought one appears hidden), NPCs, the cooking pots on the stove.
+Bought vehicles (only the starting car and motorbike are synchronised; someone driving a bought one appears hidden), NPCs, a few small things.
 
 **Hugging (phase 3c):** stand within ~3 m of another player and press ឱប (H). They get a "ចង់ឱប" notice and press ឱបត្រឡប់ within 8 s; the server only relays an accept if a request exists, so nobody can be hugged without agreeing. Untested in a real browser.
 
@@ -55,3 +55,5 @@ A player sitting on a chair or lying in a bed (F key) is shown in that pose to t
 **Shared wallet (phase 3l):** inside a room everybody uses one wallet. The host's own money seeds it when the room is created; shop sales, banana sales, fuel and vehicle purchases by ANY player change the same total, which everybody sees. When you leave the room (or the connection drops / the server restarts) you keep your own money PLUS what the room earned or spent since you joined; this is also what gets saved on your phone while you play, so the profit is not lost if the page closes.
 
 **Food (phase 3m):** the bowl of rice/soup or the can a player carries is visible in their hands, and the others see them eat (spoon, arm movement). Bowls put on the dining table appear on everybody's table (6 places, one bowl per place); when someone finishes eating, the bowls disappear for everyone. Late joiners see the bowls already on the table. The cooking pots on the stove and the fridge are still per-player.
+
+**Kitchen (phase 3n):** the two stove pots are shared: anybody can start cooking, everybody sees the countdown and the finished pot, and the two servings are shared (the server keeps the clock and refuses a second start or an extra serving). The fridge door opens and closes for everybody. Each player still takes their own can.

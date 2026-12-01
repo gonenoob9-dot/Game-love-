@@ -91,6 +91,16 @@ function validateShop(raw) {
   return { ok: true, shop: { open: raw.open, c } };
 }
 
+/** Stove: { pot: 0|1, act: 'start'|'serve' }.  Fridge door: { open: boolean }. */
+function validatePot(raw) {
+  if (raw === null || typeof raw !== 'object' || Array.isArray(raw) || !Number.isInteger(raw.pot) || raw.pot < 0 || raw.pot > 1 || (raw.act !== 'start' && raw.act !== 'serve')) return { ok: false, reason: 'bad-pot' };
+  return { ok: true, pot: raw.pot, act: raw.act };
+}
+function validateFridge(raw) {
+  if (raw === null || typeof raw !== 'object' || Array.isArray(raw) || typeof raw.open !== 'boolean') return { ok: false, reason: 'bad-fridge' };
+  return { ok: true, open: raw.open };
+}
+
 const HOLDS = Object.freeze(['rice', 'soup', 'can0', 'can1', 'can2', 'can3', 'can4']);
 const TABLE_SLOTS = 6;   // places on the dining table
 /** Dining table: { act: 'place', slot, kind: 'rice'|'soup' } or { act: 'clear', slot }. */
@@ -140,4 +150,4 @@ function validateDoor(raw) {
   return { ok: true, door: { i, open } };
 }
 
-module.exports = { validateState, validateDog, validateBaby, validateNeed, validateItem, validateAct, validateShop, validateWallet, validateTable, validateDoor, MAX_DOORS, MAX_SEATS, WORLD, ANIMS, CHARS, MAX_SPEED, MAX_OUTFIT };
+module.exports = { validateState, validateDog, validateBaby, validateNeed, validateItem, validateAct, validateShop, validateWallet, validateTable, validatePot, validateFridge, validateDoor, MAX_DOORS, MAX_SEATS, WORLD, ANIMS, CHARS, MAX_SPEED, MAX_OUTFIT };

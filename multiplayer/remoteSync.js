@@ -74,6 +74,8 @@ export function startRemoteSync(VillaMP) {
     bridge.frame = onFrame;
     bridge.doorChanged = (i, open) => VillaMP.sendDoor(i, open);   // our own door actions go to the room
     bridge.actChanged = (k, on) => VillaMP.sendAct(k, on);
+    bridge.potChanged = (pot, act) => VillaMP.sendPot(pot, act);
+    bridge.fridgeChanged = open => VillaMP.sendFridge(open);
     bridge.tableChanged = (act, slot, kind) => VillaMP.sendTable(act === 'place' ? { act, slot, kind } : { act, slot });
     bridge.itemChanged = (item, act) => VillaMP.sendItem(item, act);
     bridge.needChanged = (k, on) => VillaMP.sendNeed(k, on);
@@ -100,6 +102,9 @@ export function startRemoteSync(VillaMP) {
     VillaMP.on('doorState', d => { if (bridge) bridge.setDoor(d.i, d.open); }),
     VillaMP.on('doorStates', d => { if (!Array.isArray(d.open)) return; if (bridge) d.open.forEach(i => bridge.setDoor(i, true)); else pendingDoors = d.open.slice(0, 500); }),
     VillaMP.on('babyState', d => { if (bridge && bridge.setBabyState) bridge.setBabyState(d, selfId()); }),
+    VillaMP.on('potState', d => { if (bridge && bridge.setPot) bridge.setPot(d); }),
+    VillaMP.on('potStates', d => { if (bridge && bridge.setPot && d && Array.isArray(d.pots)) d.pots.forEach(p => bridge.setPot(p, true)); }),
+    VillaMP.on('fridge', d => { if (bridge && bridge.setFridge) bridge.setFridge(!!(d && d.open)); }),
     VillaMP.on('tableItem', d => { if (bridge && bridge.setTableItem) bridge.setTableItem(d); }),
     VillaMP.on('tableState', d => { if (bridge && bridge.setTableState && d) bridge.setTableState(d.items || []); }),
     VillaMP.on('wallet', d => { if (bridge && bridge.setWallet) bridge.setWallet(d.total); }),
@@ -130,6 +135,6 @@ export function startRemoteSync(VillaMP) {
     unsubs.forEach(u => u());
     if (rp) rp.clear();
     if (bridge && bridge.frame === onFrame) bridge.frame = null;
-    if (bridge) { bridge.doorChanged = null; bridge.hugState = null; bridge.hugPressed = null; bridge.babyChanged = null; bridge.needChanged = null; bridge.itemChanged = null; bridge.tableChanged = null; bridge.actChanged = null; }
+    if (bridge) { bridge.doorChanged = null; bridge.hugState = null; bridge.hugPressed = null; bridge.babyChanged = null; bridge.needChanged = null; bridge.itemChanged = null; bridge.tableChanged = null; bridge.potChanged = null; bridge.fridgeChanged = null; bridge.actChanged = null; }
   };
 }

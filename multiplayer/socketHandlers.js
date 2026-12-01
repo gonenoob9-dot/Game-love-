@@ -14,7 +14,7 @@
  * The player id is ALWAYS the socket id taken from the connection — a client can only ever move its own character.
  */
 const { RoomManager, RoomError } = require('./roomManager');
-const { validateState, validateDog, validateBaby, validateNeed, validateItem, validateAct, validateShop, validateWallet, validateTable, validateDoor, MAX_SPEED } = require('./stateValidator');
+const { validateState, validateDog, validateBaby, validateNeed, validateItem, validateAct, validateShop, validateWallet, validateTable, validatePot, validateFridge, validateDoor, MAX_SPEED } = require('./stateValidator');
 
 const RATE_WINDOW_MS = 5000;
 const RATE_MAX_EVENTS = 10;       // any room event
@@ -104,6 +104,8 @@ function attachSocketHandlers(io, manager, log = console, options = {}) {
       socket.emit('roomJoined', { room, you: player, isHost: room.hostId === socket.id });
       const others = manager.getStatesExcept(room.code, socket.id);   // where everyone already is
       if (others.length) socket.emit('playerStates', { code: room.code, states: others });
+      socket.emit('potStates', { pots: manager.getPots(room.code) });
+      if (manager.getFridge(room.code)) socket.emit('fridge', { open: true });
       socket.emit('tableState', { items: manager.getTable(room.code) });
       const walletNow = manager.getWallet(room.code); if (walletNow !== null) socket.emit('wallet', { total: walletNow });
       const shopNow = manager.getShop(room.code); if (shopNow) socket.emit('shopState', shopNow);
@@ -283,6 +285,32 @@ function attachSocketHandlers(io, manager, log = console, options = {}) {
         if (res.ok) socket.to(roomChannel(res.code)).emit('tableItem', v.act === 'place' ? { act: 'place', slot: v.slot, kind: v.kind } : { act: 'clear', slot: v.slot });
         else socket.emit('tableState', { items: manager.getTable(res.code) });   // the sender's picture was wrong: here is the truth
       } catch (err) { log.error(`[socket ${socket.id}] tableAction failed:`, err); }
+    });
+
+    const bucket13 = { tokens: 12, last: Date.now() };
+    const kitchenOk = () => {
+      const now = Date.now();
+      bucket13.tokens = Math.min(12, bucket13.tokens + ((now - bucket13.last) / 1000) * 4);
+      bucket13.last = now;
+      if (bucket13.tokens < 1) return false;
+      bucket13.tokens -= 1; return true;
+    };
+    socket.on('potAction', payload => {
+      try {
+        if (!kitchenOk()) return;
+        const v = validatePot(payload); if (!v.ok) return;
+        const res = manager.potAction(socket.id, v.pot, v.act); if (!res.code) return;
+        if (res.ok) socket.to(roomChannel(res.code)).emit('potState', res.view);
+        else socket.emit('potStates', { pots: manager.getPots(res.code) });   // somebody was faster: here is the real state
+      } catch (err) { log.error(`[socket ${socket.id}] potAction failed:`, err); }
+    });
+    socket.on('fridge', payload => {
+      try {
+        if (!kitchenOk()) return;
+        const v = validateFridge(payload); if (!v.ok) return;
+        const code = manager.setFridge(socket.id, v.open); if (!code) return;
+        socket.to(roomChannel(code)).emit('fridge', { open: v.open });
+      } catch (err) { log.error(`[socket ${socket.id}] fridge failed:`, err); }
     });
 
     /* ---- Phase 3f: the dog (only the room host may move it) ---- */

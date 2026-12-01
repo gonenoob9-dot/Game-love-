@@ -300,7 +300,9 @@ box(-9.5, 0, -3.5, 0.8, 0.9, 5, 0xe8e4dc); box(-9.5, 0.9, -3.5, 0.85, 0.05, 5.05
 box(-6, 0, -3.2, 2.4, 0.9, 1, 0xe8e4dc); box(-6, 0.9, -3.2, 2.5, 0.05, 1.1, 0x222222, false);
 box(-9.3, 0, -6.2, 0.9, 2.0, 0.8, METAL);
 // refrigerator: hinged front door + shelves with drinks inside (visible when open)
-const fridge = { open: false, ang: 0, pivot: new THREE.Group(), inner: [] };
+const fridge = { open: false, ang: 0, pivot: new THREE.Group(), inner: [], byMe: true };   // byMe: we opened it (so it closes when WE walk away)
+const fridgeNet = open => { if (window.VillaGame && window.VillaGame.fridgeChanged) window.VillaGame.fridgeChanged(open); };
+const potNet = (pot, act) => { if (window.VillaGame && window.VillaGame.potChanged) window.VillaGame.potChanged(pot, act); };
 {
   fridge.pivot.position.set(-8.84, 0.05, -5.82); scene.add(fridge.pivot);
   const dm = new THREE.Mesh(G, M(0xb8c0c8, 0.35, 0.6)); dm.scale.set(0.04, 1.9, 0.78); dm.position.set(0, 0.95, -0.39); dm.castShadow = true; fridge.pivot.add(dm);
@@ -315,7 +317,7 @@ const fridge = { open: false, ang: 0, pivot: new THREE.Group(), inner: [] };
 }
 const nearFridge = () => !driving && !seat && !hug && !swimming && Math.abs(P.y) < 1 && Math.hypot(P.x + 8.4, P.z + 6.2) < 1.5;
 function fridgeStep(dt) {
-  if (fridge.open && Math.hypot(P.x + 8.4, P.z + 6.2) > 3.2) fridge.open = false;       // walk away -> it closes
+  if (fridge.open && fridge.byMe && Math.hypot(P.x + 8.4, P.z + 6.2) > 3.2) { fridge.open = false; fridgeNet(false); }       // walk away -> it closes
   fridge.ang += ((fridge.open ? 1.9 : 0) - fridge.ang) * (1 - Math.exp(-dt * 6));
   fridge.pivot.rotation.y = -fridge.ang; const vis = fridge.ang > 0.08; fridge.inner.forEach(m => { m.visible = vis; });
   if (drinkAnim) {
@@ -2123,14 +2125,14 @@ const nearPot = () => {
 };
 function cookAction() {
   if (drink && !held) { if (!drinkAnim) { drinkAnim = { t: 0 }; toast('🥤 កំពុងផឹក...'); } return; }
-  if (fridge.open && nearFridge() && !held && !eating) { drink = { col: pick(CAN_COLS) }; fridge.open = false; refreshHeld(); toast('🥤 បានយកភេសជ្ជៈ'); return; }
+  if (fridge.open && nearFridge() && !held && !eating) { drink = { col: pick(CAN_COLS) }; fridge.open = false; fridgeNet(false); refreshHeld(); toast('🥤 បានយកភេសជ្ជៈ'); return; }
   if (held && nearTable()) { placeHeld(); return; }                                   // carrying food + at the table -> put it down
   const p = nearPot();
   if (p) {
-    if (p.state === 'idle') { p.state = 'cooking'; p.t = p.secs; toast(p.emoji + ' ចាប់ផ្ដើមដាំ' + potWord(p) + ' (' + p.secs + ' វិនាទី)'); }
+    if (p.state === 'idle') { p.state = 'cooking'; p.t = p.secs; potNet(pots.indexOf(p), 'start'); toast(p.emoji + ' ចាប់ផ្ដើមដាំ' + potWord(p) + ' (' + p.secs + ' វិនាទី)'); }
     else if (p.state === 'done') {
       if (held) { toast('កំពុងកាន់ម្ហូបមួយហើយ — យកទៅដាក់លើតុសិន'); return; }
-      p.left--; if (p.left <= 0) p.state = 'idle'; held = { kind: p.name }; refreshHeld();
+      p.left--; if (p.left <= 0) p.state = 'idle'; potNet(pots.indexOf(p), 'serve'); held = { kind: p.name }; refreshHeld();
       toast(p.doneMsg + (p.left > 0 ? ' (នៅសល់ ' + p.left + ' ចាន)' : '') + ' — យកទៅដាក់លើតុ');   // serve: carry it in your hands
     }
     return;
@@ -2624,7 +2626,7 @@ function nearestDoor() {
 }
 function interact() {
   if (bananaUse()) return;
-  if (nearFridge()) { fridge.open = !fridge.open; return; }
+  if (nearFridge()) { fridge.open = !fridge.open; fridge.byMe = true; fridgeNet(fridge.open); return; }
   if (nearWardrobe()) { openWard(); return; }
   const d = nearestDoor(); if (!d) return;
   if (d.open && Math.hypot(P.x - d.pos.x, P.z - d.pos.z) < 0.9) return; // don't close on the player
@@ -2771,6 +2773,13 @@ window.VillaGame = {
     }
     for (const [id, e] of [...shopNet.custs]) if (!seen.has(id)) { if (e.av) disposeRemote(e.av); shopNet.custs.delete(id); }
   },
+  potChanged: null, fridgeChanged: null,
+  setPot(d, silent) {   // the room's word about a stove pot (somebody started it / served a bowl)
+    const p = pots[d.pot]; if (!p) return;
+    const was = p.state; p.state = d.state; p.left = d.left; p.t = d.t || 0; if (d.state === 'idle') p.shown = '';
+    if (!silent && d.state === 'cooking' && was !== 'cooking') toast(p.emoji + ' មានគេចាប់ផ្ដើមដាំ' + potWord(p));
+  },
+  setFridge(open) { fridge.open = !!open; fridge.byMe = false; },   // somebody else opened / closed it
   makeHold: key => key === 'rice' || key === 'soup' ? makeBowl(key) : key === 'spoon' ? makeSpoon() : /^can[0-4]$/.test(key) ? makeCan(CAN_COLS[+key[3]]) : null,
   tableChanged: null,
   getTable: () => tableItems.map(it => ({ slot: TABLE_SLOTS.indexOf(it.slot), kind: it.kind })).filter(o => o.slot >= 0),
