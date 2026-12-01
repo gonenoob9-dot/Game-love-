@@ -1460,10 +1460,11 @@ function hugStep(dt) { // player is frozen; the camera is left alone so the view
 
 /* ================= COFFEE SHOP (open the shop -> customer bots come in one at a time) ================= */
 // ---- saved progress (money + customers served), stored in the browser ----
+const walletNet = { on: false, personal: 0, known: null };   // multiplayer: while in a room the money shown is the room's shared wallet
 const SAVE_KEY = 'villaGame.save.v1', save = { money: 0, served: 0 };   // money in cents
 try { Object.assign(save, JSON.parse(localStorage.getItem(SAVE_KEY) || '{}')); } catch (e) { /* no saved data */ }
 const FUEL_KEY = 'villaGame.fuel.v1';   // fuel levels also live under their own key so nothing else can overwrite them
-const saveGame = () => { try { save.fuel = fleet.map(v => Math.round((v.fuel === undefined ? 1 : v.fuel) * 1000) / 1000); localStorage.setItem(SAVE_KEY, JSON.stringify(save)); localStorage.setItem(FUEL_KEY, JSON.stringify(save.fuel)); } catch (e) { /* storage unavailable */ } };
+const saveGame = () => { try { save.fuel = fleet.map(v => Math.round((v.fuel === undefined ? 1 : v.fuel) * 1000) / 1000); localStorage.setItem(SAVE_KEY, JSON.stringify(walletNet.on ? { ...save, money: walletNet.personal } : save)); localStorage.setItem(FUEL_KEY, JSON.stringify(save.fuel)); } catch (e) { /* storage unavailable */ } };
 const fmt = c => '$' + (c / 100).toFixed(2);
 function updateMoney(pop) {
   $('moneyAmt').textContent = fmt(save.money);
@@ -2767,6 +2768,16 @@ window.VillaGame = {
     }
     for (const [id, e] of [...shopNet.custs]) if (!seen.has(id)) { if (e.av) disposeRemote(e.av); shopNet.custs.delete(id); }
   },
+  walletEnter() { walletNet.on = true; walletNet.personal = save.money; walletNet.known = null; toast('💰 កាបូបរួមក្នុងបន្ទប់'); },
+  walletTotal: () => { walletNet.known = save.money; return save.money; },   // the host seeds the room wallet with its own money
+  walletDelta() { if (!walletNet.on || walletNet.known === null || save.money === walletNet.known) return 0; const d = save.money - walletNet.known; walletNet.known = save.money; return d; },
+  walletUnsent(d) { if (walletNet.known !== null) walletNet.known -= d; },   // the message could not be sent: try again next time
+  setWallet(total) {   // the room's total: ours plus whatever we changed since our last message
+    if (!walletNet.on) return;
+    save.money = walletNet.known === null ? total : total + (save.money - walletNet.known);
+    walletNet.known = total; updateMoney(false);
+  },
+  walletLeave() { if (!walletNet.on) return; walletNet.on = false; save.money = walletNet.personal; walletNet.known = null; updateMoney(false); saveGame(); },
   setItemState(d, selfId) {   // the room's word about the bottle / bear: carried by somebody else, or back home
     if (!d) { for (const k of ['bottle', 'bear']) itemNetDrop(k); return; }
     const o = d.item === 'bottle' ? bottle : d.item === 'bear' ? bear : null; if (!o) return;

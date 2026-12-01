@@ -89,6 +89,15 @@ function validateShop(raw) {
   return { ok: true, shop: { open: raw.open, c } };
 }
 
+const MAX_MONEY = 1e9;   // cents
+/** Room wallet: { total } (seed from the host) or { d } (a change; negative = spending). Whole cents only. */
+function validateWallet(raw, kind) {
+  if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) return { ok: false, reason: 'not-an-object' };
+  const v = kind === 'init' ? raw.total : raw.d;
+  if (!Number.isInteger(v) || Math.abs(v) > MAX_MONEY || (kind === 'init' && v < 0)) return { ok: false, reason: 'bad-money' };
+  return { ok: true, v };
+}
+
 const ITEMS = Object.freeze(['bottle', 'bear']);   // single shared objects somebody can carry
 /** Item actions: { item: 'bottle'|'bear', act: 'pick'|'home' }. */
 function validateItem(raw) {
@@ -119,4 +128,4 @@ function validateDoor(raw) {
   return { ok: true, door: { i, open } };
 }
 
-module.exports = { validateState, validateDog, validateBaby, validateNeed, validateItem, validateAct, validateShop, validateDoor, MAX_DOORS, MAX_SEATS, WORLD, ANIMS, CHARS, MAX_SPEED, MAX_OUTFIT };
+module.exports = { validateState, validateDog, validateBaby, validateNeed, validateItem, validateAct, validateShop, validateWallet, validateDoor, MAX_DOORS, MAX_SEATS, WORLD, ANIMS, CHARS, MAX_SPEED, MAX_OUTFIT };

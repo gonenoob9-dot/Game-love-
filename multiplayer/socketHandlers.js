@@ -14,7 +14,7 @@
  * The player id is ALWAYS the socket id taken from the connection — a client can only ever move its own character.
  */
 const { RoomManager, RoomError } = require('./roomManager');
-const { validateState, validateDog, validateBaby, validateNeed, validateItem, validateAct, validateShop, validateDoor, MAX_SPEED } = require('./stateValidator');
+const { validateState, validateDog, validateBaby, validateNeed, validateItem, validateAct, validateShop, validateWallet, validateDoor, MAX_SPEED } = require('./stateValidator');
 
 const RATE_WINDOW_MS = 5000;
 const RATE_MAX_EVENTS = 10;       // any room event
@@ -104,6 +104,7 @@ function attachSocketHandlers(io, manager, log = console, options = {}) {
       socket.emit('roomJoined', { room, you: player, isHost: room.hostId === socket.id });
       const others = manager.getStatesExcept(room.code, socket.id);   // where everyone already is
       if (others.length) socket.emit('playerStates', { code: room.code, states: others });
+      const walletNow = manager.getWallet(room.code); if (walletNow !== null) socket.emit('wallet', { total: walletNow });
       const shopNow = manager.getShop(room.code); if (shopNow) socket.emit('shopState', shopNow);
       socket.emit('babyNeeds', manager.getNeeds(room.code));
       for (const [item, by] of Object.entries(manager.getItems(room.code) || {})) if (by) socket.emit('itemState', { item, by });
@@ -248,6 +249,24 @@ function attachSocketHandlers(io, manager, log = console, options = {}) {
         const res = manager.setShop(socket.id, v.shop); if (!res) return;
         socket.to(roomChannel(res.code)).emit('shopState', res.state);
       } catch (err) { log.error(`[socket ${socket.id}] shopState failed:`, err); }
+    });
+
+    const bucket11 = { tokens: 12, last: Date.now() };
+    const walletOk = () => {
+      const now = Date.now();
+      bucket11.tokens = Math.min(12, bucket11.tokens + ((now - bucket11.last) / 1000) * 5);
+      bucket11.last = now;
+      if (bucket11.tokens < 1) return false;
+      bucket11.tokens -= 1; return true;
+    };
+    const announceWallet = total => { const code = manager.getRoomCodeOf(socket.id); if (code && total !== null) io.to(roomChannel(code)).emit('wallet', { total }); };
+    socket.on('walletInit', payload => {
+      try { if (!walletOk()) return; const v = validateWallet(payload, 'init'); if (!v.ok) return; announceWallet(manager.walletInit(socket.id, v.v)); }
+      catch (err) { log.error(`[socket ${socket.id}] walletInit failed:`, err); }
+    });
+    socket.on('walletDelta', payload => {
+      try { if (!walletOk()) return; const v = validateWallet(payload, 'delta'); if (!v.ok) return; announceWallet(manager.walletDelta(socket.id, v.v)); }
+      catch (err) { log.error(`[socket ${socket.id}] walletDelta failed:`, err); }
     });
 
     /* ---- Phase 3f: the dog (only the room host may move it) ---- */

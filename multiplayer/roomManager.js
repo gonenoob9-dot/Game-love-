@@ -92,7 +92,7 @@ class RoomManager {
     }
     const code = this._generateCode();
     const player = { id: playerId, name: RoomManager.sanitizeName(name, playerId), joinedAt: Date.now(), state: null };
-    const room = { code, hostId: playerId, createdAt: Date.now(), players: new Map([[playerId, player]]), dirty: new Set(), doors: new Set(), dog: null, baby: null, needs: { h: 0, p: 0 }, items: { bottle: null, bear: null }, shop: null };
+    const room = { code, hostId: playerId, createdAt: Date.now(), players: new Map([[playerId, player]]), dirty: new Set(), doors: new Set(), dog: null, baby: null, needs: { h: 0, p: 0 }, items: { bottle: null, bear: null }, shop: null, money: null };
     this.rooms.set(code, room);
     this.playerRoom.set(playerId, code);
     return { room: this._snapshot(room), player: { id: player.id, name: player.name } };
@@ -239,6 +239,21 @@ class RoomManager {
     room.shop = shop.open || shop.c.length ? { by: playerId, open: shop.open, c: shop.c } : null;
     return { code, state: room.shop || { by: null, open: false, c: [] } };
   }
+  /** Shared room wallet (cents). The host seeds it once; afterwards anybody adds / spends. @returns {number|null} the new total, or null if refused */
+  walletInit(playerId, total) {
+    const code = this.playerRoom.get(playerId);
+    const room = code && this.rooms.get(code);
+    if (!room || room.hostId !== playerId || room.money !== null) return null;
+    room.money = total; return total;
+  }
+  walletDelta(playerId, d) {
+    const code = this.playerRoom.get(playerId);
+    const room = code && this.rooms.get(code);
+    if (!room || d === 0) return null;
+    room.money = Math.max(0, Math.min(1e9, (room.money || 0) + d));
+    return room.money;
+  }
+  getWallet(code) { const room = this.rooms.get(code); return room && room.money !== null ? room.money : null; }
   getShop(code) { const room = this.rooms.get(code); return room ? room.shop : null; }
   getItems(code) { const room = this.rooms.get(code); return room ? { ...room.items } : null; }
   getNeeds(code) { const room = this.rooms.get(code); return room ? { ...room.needs } : null; }

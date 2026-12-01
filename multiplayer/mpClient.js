@@ -25,6 +25,7 @@ const VillaMP = {
   /** A door was opened/closed by this player (reliable, low frequency). */
   sendDoor(i, open) { if (!state.socket || !state.connected || !state.room) return false; state.socket.emit('doorToggle', { i, open }); return true; },
   /** Ask another player (id) for a hug / accept their request. */
+  sendWallet(kind, v) { if (!state.socket || !state.connected || !state.room) return false; state.socket.emit(kind === 'init' ? 'walletInit' : 'walletDelta', kind === 'init' ? { total: v } : { d: v }); return true; },
   sendShop(s) { if (!state.socket || !state.connected || !state.room) return false; state.socket.emit('shopState', s); return true; },
   sendAct(k, on) { if (!state.socket || !state.connected || !state.room) return false; state.socket.emit('babyAct', { k, on: !!on }); return true; },
   sendItem(item, act) { if (!state.socket || !state.connected || !state.room) return false; state.socket.emit('itemAction', { item, act }); return true; },
@@ -83,6 +84,7 @@ function wire(socket) {
   socket.on('itemState', d => emitLocal('itemState', d));
   socket.on('babyAct', d => emitLocal('babyAct', d));
   socket.on('shopState', d => emitLocal('shopState', d));
+  socket.on('wallet', d => emitLocal('wallet', d));
   socket.on('babyNeeds', d => emitLocal('babyNeeds', d));
   socket.on('hugAccepted', d => emitLocal('hugAccepted', d));
   socket.on('doorStates', d => emitLocal('doorStates', d));   // high frequency: no re-render

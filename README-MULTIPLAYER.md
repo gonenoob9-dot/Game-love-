@@ -51,3 +51,5 @@ A player sitting on a chair or lying in a bed (F key) is shown in that pose to t
 **Feeding / playing (phase 3j):** when a player starts or stops feeding the baby or playing with the bear, the others see the baby drink from the bottle (milk going down) or play with the teddy — only while the baby is lying in a bed. It is a picture only; the result (the baby is full / happy) is the shared need from phase 3h.
 
 **Coffee shop (phase 3k):** the player who opens the shop owns it: the others see the OPEN sign and the customers walking in, queuing, sitting and drinking (picture only; the money and the order list stay with the owner). Only one shop can run per room; if the owner leaves it closes for everybody.
+
+**Shared wallet (phase 3l):** inside a room everybody uses one wallet. The host's own money seeds it when the room is created; shop sales, banana sales, fuel and vehicle purchases by ANY player change the same total, which everybody sees. When you leave the room you get your own personal money back (it is kept separately and never overwritten by the room's money).
