@@ -21,7 +21,7 @@ Env: PORT, MAX_PLAYERS_PER_ROOM (default 8), CORS_ORIGIN (only if the page is ho
 - Dropped connection -> the client reconnects automatically and tries to rejoin the same room code.
 
 ## Not synchronised yet (later phases)
-Bought vehicles (only the starting car and motorbike are synchronised; someone driving a bought one appears hidden), NPCs, dog, baby, shop, held items.
+Bought vehicles (only the starting car and motorbike are synchronised; someone driving a bought one appears hidden), NPCs, baby, shop, held items.
 
 **Hugging (phase 3c):** stand within ~3 m of another player and press ឱប (H). They get a "ចង់ឱប" notice and press ឱបត្រឡប់ within 8 s; the server only relays an accept if a request exists, so nobody can be hugged without agreeing. Untested in a real browser.
 
@@ -39,3 +39,5 @@ A player sitting on a chair or lying in a bed (F key) is shown in that pose to t
 **Vehicles (phase 3d):** the starting car and motorbike move for everyone while a player drives them (position, heading, speed, steering; the bike rider is visible, the car driver is hidden). A vehicle someone else is driving cannot be entered. Untested in a real browser.
 
 **Passengers:** another player can press the ride button near a vehicle someone else is driving to ride along (one passenger per vehicle; the driver goes first). The passenger gets off when pressing the button again or when the driver gets out.
+
+**Dog (phase 3f):** the room host simulates the dog and sends its pose ~5×/s; everyone else copies it (smoothly). If the host leaves, the next host continues from where the dog is. If no data arrives for 3 s a client runs its own dog again.

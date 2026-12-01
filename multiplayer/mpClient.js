@@ -25,6 +25,7 @@ const VillaMP = {
   /** A door was opened/closed by this player (reliable, low frequency). */
   sendDoor(i, open) { if (!state.socket || !state.connected || !state.room) return false; state.socket.emit('doorToggle', { i, open }); return true; },
   /** Ask another player (id) for a hug / accept their request. */
+  sendDog(d) { if (!state.socket || !state.connected || !state.room || !state.isHost) return false; state.socket.emit('dogState', d); return true; },
   sendHugRequest(to) { if (!state.socket || !state.connected || !state.room) return false; state.socket.emit('hugRequest', { to }); return true; },
   sendHugAccept(to) { if (!state.socket || !state.connected || !state.room) return false; state.socket.emit('hugAccept', { to }); return true; },
   sendState(s) { if (!state.socket || !state.connected || !state.room) return false; state.socket.volatile.emit('playerState', s); return true; },
@@ -71,6 +72,7 @@ function wire(socket) {
   socket.on('playerStates', d => emitLocal('playerStates', d));
   socket.on('doorState', d => emitLocal('doorState', d));
   socket.on('hugRequest', d => emitLocal('hugRequest', d));
+  socket.on('dogState', d => emitLocal('dogState', d));
   socket.on('hugAccepted', d => emitLocal('hugAccepted', d));
   socket.on('doorStates', d => emitLocal('doorStates', d));   // high frequency: no re-render
   socket.on('roomLeft', () => { resetRoom(); render(); emitLocal('roomLeft'); });

@@ -92,7 +92,7 @@ class RoomManager {
     }
     const code = this._generateCode();
     const player = { id: playerId, name: RoomManager.sanitizeName(name, playerId), joinedAt: Date.now(), state: null };
-    const room = { code, hostId: playerId, createdAt: Date.now(), players: new Map([[playerId, player]]), dirty: new Set(), doors: new Set() };
+    const room = { code, hostId: playerId, createdAt: Date.now(), players: new Map([[playerId, player]]), dirty: new Set(), doors: new Set(), dog: null };
     this.rooms.set(code, room);
     this.playerRoom.set(playerId, code);
     return { room: this._snapshot(room), player: { id: player.id, name: player.name } };
@@ -169,6 +169,16 @@ class RoomManager {
     if (open) room.doors.add(index); else room.doors.delete(index);
     return code;
   }
+
+  /** Stores the dog's pose, but only when `playerId` is the room's host. @returns {string|null} room code, or null if not allowed */
+  setDog(playerId, dog) {
+    const code = this.playerRoom.get(playerId);
+    const room = code && this.rooms.get(code);
+    if (!room || room.hostId !== playerId) return null;
+    room.dog = dog;
+    return code;
+  }
+  getDog(code) { const room = this.rooms.get(code); return room ? room.dog : null; }
 
   /** Indices of all doors currently open in the room (sorted), for players who join later. */
   getOpenDoors(code) {

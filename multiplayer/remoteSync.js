@@ -10,10 +10,17 @@ export function startRemoteSync(VillaMP) {
   let pendingHug = null, requestedHug = null;   // a hug somebody asked us for / one we asked for ({id, until})
   const HUG_WINDOW_MS = 8000;
   const unsubs = [];
+  let dogAcc = 0;
 
   function onFrame(dt) {
     try {
       rp.update(dt);
+      if (bridge.getDog) {   // the host simulates the dog and shares it; everybody else just follows
+        const hostNow = !!(VillaMP.state.room && VillaMP.state.isHost);
+        bridge.dogFollow(!!VillaMP.state.room && !hostNow);
+        dogAcc += dt * 1000;
+        if (hostNow && dogAcc >= 200) { dogAcc = 0; VillaMP.sendDog(bridge.getDog()); }
+      }
       acc += dt * 1000;
       if (acc < SEND_INTERVAL_MS) return;
       acc = 0;
@@ -58,7 +65,7 @@ export function startRemoteSync(VillaMP) {
   }
 
   const enterRoom = d => { prev = null; pendingHug = requestedHug = null; if (rp) rp.setRoom(d.room.players, d.you.id); };
-  const leaveRoom = () => { prev = null; pendingHug = requestedHug = null; if (rp) rp.clear(); };
+  const leaveRoom = () => { prev = null; pendingHug = requestedHug = null; if (bridge && bridge.dogFollow) bridge.dogFollow(false); if (rp) rp.clear(); };
   unsubs.push(
     VillaMP.on('roomCreated', enterRoom),
     VillaMP.on('roomJoined', enterRoom),
@@ -67,6 +74,7 @@ export function startRemoteSync(VillaMP) {
     VillaMP.on('playerStates', d => { if (rp) rp.onStates(d.states); }),
     VillaMP.on('doorState', d => { if (bridge) bridge.setDoor(d.i, d.open); }),
     VillaMP.on('doorStates', d => { if (!Array.isArray(d.open)) return; if (bridge) d.open.forEach(i => bridge.setDoor(i, true)); else pendingDoors = d.open.slice(0, 500); }),
+    VillaMP.on('dogState', d => { if (bridge && bridge.setDog) bridge.setDog(d); }),
     VillaMP.on('hugRequest', d => {   // somebody wants to hug us
       if (!rp || !bridge || !rp.roster.has(d.from) || bridge.busy()) return;
       pendingHug = { id: d.from, until: performance.now() + HUG_WINDOW_MS };

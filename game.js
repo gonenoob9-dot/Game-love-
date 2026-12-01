@@ -462,11 +462,23 @@ function dogWalk(dt, tx, tz, spd) {          // steer toward (tx,tz) walking aro
   dog.x += Math.sin(dog.yaw) * dog.sp * dt; dog.z += Math.cos(dog.yaw) * dog.sp * dt; dog.phase += dog.sp * dt * 5.2;
   return d;
 }
+const dogNet = { follow: false, t: null, at: 0 };   // multiplayer: non-hosts copy the host's dog
+function dogRemoteTick(dt) {
+  if (!dogNet.follow || !dogNet.t || performance.now() - dogNet.at > 3000) return false;   // no fresh data from the host: run our own dog
+  const D = dog, t = dogNet.t, k = 1 - Math.exp(-dt * 8);
+  if (Math.hypot(t.x - D.x, t.z - D.z) > 25) { D.x = t.x; D.z = t.z; }
+  D.x += (t.x - D.x) * k; D.z += (t.z - D.z) * k;
+  let df = t.yaw - D.yaw; df = Math.atan2(Math.sin(df), Math.cos(df)); D.yaw += df * Math.min(1, dt * 8);
+  D.sp += (t.sp - D.sp) * Math.min(1, dt * 6); D.phase += D.sp * dt * 5.2;
+  D.state = t.sl ? 'sleep' : (D.sp > 0.05 ? 'patrol' : 'home'); D.sniff = t.sn ? 1 : 0; D.t = 30;
+  return true;
+}
 function dogStep(dt) {
-  const D = dog, pd = Math.hypot(P.x - D.x, P.z - D.z);
+  const D = dog, pd = Math.hypot(P.x - D.x, P.z - D.z), remoteDog = dogRemoteTick(dt);
   const lieT = D.state === 'sleep' ? 1 : 0; D.lie += Math.sign(lieT - D.lie) * Math.min(Math.abs(lieT - D.lie), dt * 1.0);
   const moving = D.state === 'leave' || D.state === 'patrol' || D.state === 'home' || D.state === 'enter';
-  if (D.state === 'sleep') { D.sp = 0; D.t -= dt; if (D.t <= 0) D.state = 'wake'; }
+  if (remoteDog) { /* follows the host */ }
+  else if (D.state === 'sleep') { D.sp = 0; D.t -= dt; if (D.t <= 0) D.state = 'wake'; }
   else if (D.state === 'wake') { D.sp = 0; if (D.lie <= 0.02) D.state = 'leave'; }
   else if (D.state === 'leave') { if (dogWalk(dt, dogDoor.x, dogDoor.z, 1.2) < 0.4) { D.wps = dogPickWps(); D.state = D.wps.length ? 'patrol' : 'home'; } }
   else if (D.state === 'patrol') {
@@ -2692,6 +2704,9 @@ function loop() {
 window.VillaGame = {
   frame: null,   // set by multiplayer/remoteSync.js; called once per rendered frame with dt
   doorChanged: null,   // set by multiplayer/remoteSync.js; called when THIS player opens/closes a door
+  getDog: () => ({ x: dog.x, z: dog.z, yaw: dog.yaw, sp: dog.sp, sl: dog.state === 'sleep' || dog.state === 'wake' ? 1 : 0, sn: dog.sniff > 0 ? 1 : 0 }),
+  dogFollow(on) { dogNet.follow = !!on; if (!on) dogNet.t = null; },
+  setDog(d) { dogNet.t = d; dogNet.at = performance.now(); },
   driveVehicle(id, k, p) {   // a remote player drives original vehicle k (0 car, 1 bike): move it for them
     const v = fleet[k]; if (!v || k > 1 || (driving && dv === v) || (v.remoteDrv && v.remoteDrv !== id)) return false;
     v.remoteDrv = id; v.ai = null; Object.assign(v, { x: p.x, z: p.z, h: p.h, v: p.v, steer: p.steer });

@@ -51,6 +51,15 @@ function validateState(raw) {
   return out;
 }
 
+/** The dog is simulated by the room host only: { x, z, yaw, sp (speed 0..3), sl (sleeping), sn (sniffing) }. */
+function validateDog(raw) {
+  if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) return { ok: false, reason: 'not-an-object' };
+  const { x, z, yaw, sp, sl, sn } = raw;
+  if (![x, z, yaw, sp].every(isNum)) return { ok: false, reason: 'bad-number' };
+  if (x < WORLD.minX || x > WORLD.maxX || z < WORLD.minZ || z > WORLD.maxZ) return { ok: false, reason: 'out-of-bounds' };
+  return { ok: true, dog: { x: round(x, 2), z: round(z, 2), yaw: round(Math.atan2(Math.sin(yaw), Math.cos(yaw)), 3), sp: round(Math.max(0, Math.min(3, sp)), 2), sl: sl ? 1 : 0, sn: sn ? 1 : 0 } };
+}
+
 const VEHICLES = 2;     // synchronised vehicles: 0 = car, 1 = motorbike (the two every player owns)
 const MAX_SEATS = 500;   // seat ids are indexes into the game's seat list
 const MAX_DOORS = 500;   // the villa has far fewer; this only bounds what a client may make the server remember
@@ -64,4 +73,4 @@ function validateDoor(raw) {
   return { ok: true, door: { i, open } };
 }
 
-module.exports = { validateState, validateDoor, MAX_DOORS, MAX_SEATS, WORLD, ANIMS, CHARS, MAX_SPEED, MAX_OUTFIT };
+module.exports = { validateState, validateDog, validateDoor, MAX_DOORS, MAX_SEATS, WORLD, ANIMS, CHARS, MAX_SPEED, MAX_OUTFIT };

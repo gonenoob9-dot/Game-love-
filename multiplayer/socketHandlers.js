@@ -14,7 +14,7 @@
  * The player id is ALWAYS the socket id taken from the connection — a client can only ever move its own character.
  */
 const { RoomManager, RoomError } = require('./roomManager');
-const { validateState, validateDoor, MAX_SPEED } = require('./stateValidator');
+const { validateState, validateDog, validateDoor, MAX_SPEED } = require('./stateValidator');
 
 const RATE_WINDOW_MS = 5000;
 const RATE_MAX_EVENTS = 10;       // any room event
@@ -104,6 +104,7 @@ function attachSocketHandlers(io, manager, log = console, options = {}) {
       socket.emit('roomJoined', { room, you: player, isHost: room.hostId === socket.id });
       const others = manager.getStatesExcept(room.code, socket.id);   // where everyone already is
       if (others.length) socket.emit('playerStates', { code: room.code, states: others });
+      const dogNow = manager.getDog(room.code); if (dogNow) socket.emit('dogState', dogNow);
       const openDoors = manager.getOpenDoors(room.code);   // doors already opened by the others
       if (openDoors.length) socket.emit('doorStates', { code: room.code, open: openDoors });
       socket.to(channel).emit('playerJoined', { code: room.code, player: { id: player.id, name: player.name }, room });
@@ -166,6 +167,21 @@ function attachSocketHandlers(io, manager, log = console, options = {}) {
       } catch (err) {
         log.error(`[socket ${socket.id}] doorToggle failed:`, err);
       }
+    });
+
+    /* ---- Phase 3f: the dog (only the room host may move it) ---- */
+    const bucket5 = { tokens: 10, last: Date.now() };
+    socket.on('dogState', payload => {
+      try {
+        const now = Date.now();
+        bucket5.tokens = Math.min(10, bucket5.tokens + ((now - bucket5.last) / 1000) * 6);
+        bucket5.last = now;
+        if (bucket5.tokens < 1) return;
+        bucket5.tokens -= 1;
+        const v = validateDog(payload); if (!v.ok) return;
+        const code = manager.setDog(socket.id, v.dog); if (!code) return;   // not the host: ignored
+        socket.to(roomChannel(code)).emit('dogState', v.dog);
+      } catch (err) { log.error(`[socket ${socket.id}] dogState failed:`, err); }
     });
 
     /* ---- Phase 3c: hugging another player (both must agree) ---- */
