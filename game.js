@@ -1071,6 +1071,7 @@ function attachDogModel(d) {   // the real rigged dog replaces the box-built one
 attachDogModel(dog);
 const girl = createCharacter({ ...common, kind: 'girl', name: 'Ny Ny', start: 'HC', glb: MODELS.girl && { ...MODELS.girl, scene: SkeletonUtils.clone(MODELS.girl.scene) } });
 const boy = createCharacter({ ...common, kind: 'boy', name: 'G1 G1', start: 'OUT2', glb: MODELS.boy && { ...MODELS.boy, scene: SkeletonUtils.clone(MODELS.boy.scene) } });
+const AI_COMPANION = false;   // the second character no longer exists as an AI helper: the player picks Ny Ny or G1 G1 in the menu
 let me = boy, other = girl;   // "me" = character the human controls, "other" = AI
 boy.control();
 const switchLabel = () => { $('switchBtn').textContent = `🔁 Switch → ${other.name}`; };
@@ -1388,7 +1389,7 @@ function applyView() {
 let hug = null; // active hug: { t, ang, camYaw }
 const raycaster = new THREE.Raycaster(), ndc = new THREE.Vector2();
 function clickAt(x, y) {
-  if (driving || seat || hug) return;
+  if (!AI_COMPANION || driving || seat || hug) return;
   ndc.set(x / innerWidth * 2 - 1, -(y / innerHeight) * 2 + 1);
   camera.updateMatrixWorld(); raycaster.setFromCamera(ndc, camera);
   const hit = raycaster.intersectObject(other.group, true)[0];
@@ -1838,7 +1839,7 @@ const REPLIES = {
 const isGirl = () => other.name === 'Ny Ny';                       // the AI contact is the girl -> player (boy) calls himself បង, her អូន; reversed otherwise
 const SELF = () => isGirl() ? 'អូន' : 'បង', YOU = () => isGirl() ? 'បង' : 'អូន';
 const quick = () => [{ t: 'ជិះយានជំនិះមកយក' + YOU() + 'ផង', act: 'ride' }, { t: 'ដាំបាយនិងស្លផង' + SELF(), act: 'cook' }];
-const contacts = () => [{ id: 'friend', name: other.name, icon: '🧑', type: 'friend' }];   // the only contact is the other character
+const contacts = () => AI_COMPANION ? [{ id: 'friend', name: other.name, icon: '🧑', type: 'friend' }] : [];   // the only contact is the other character
 const hhmm = () => { const d = new Date(); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); };
 const esc = s => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 function phoneView() {
@@ -2458,7 +2459,6 @@ addEventListener('keydown', e => {
   keys[e.code] = true;
   if (e.code === 'Space') { jumpReq = true; e.preventDefault(); }
   if (e.code === 'KeyE' && running) interact();
-  if (e.code === 'KeyC' && running) switchChar();
   if (e.code === 'KeyF' && running) toggleSeat();
   if (e.code === 'KeyV' && running) setMode(camMode === 'fps' ? 'tps' : 'fps');
   if (e.code === 'KeyG' && running) followMe();
@@ -2692,6 +2692,27 @@ window.VillaGame = {
   },
 };
 switchChar();   // the game starts with Ny Ny (the girl) under our control; G1 G1 becomes the AI character
+/* ---- single character: the other body is removed from play (no AI, no collider, invisible) and the player picks who to be in the menu ---- */
+other.control(); other.group.visible = false;
+function chooseChar(kind) {   // swap which character the player controls (same spot); the other one stays hidden and inactive
+  const want = kind === 'boy' ? boy : girl;
+  if (want === me) return true;
+  if (driving || seat || hug) return false;
+  [me, other] = [other, me];
+  me.control();                      // fresh start for the body we now control
+  other.group.visible = false;
+  switchLabel(); refreshHeld();
+  return true;
+}
+(function setupCharPicker() {
+  const box = $('charPick'); if (!box) return;
+  const btns = [...box.querySelectorAll('button[data-k]')];
+  const mark = () => btns.forEach(b => b.classList.toggle('on', (b.dataset.k === 'boy' ? boy : girl) === me));
+  btns.forEach(b => { b.onclick = () => { if (!chooseChar(b.dataset.k)) { toast('ចុះពីយានជំនិះ ឬក្រោកឡើងសិន'); return; } try { localStorage.setItem('villaChar', b.dataset.k); } catch (e) { /* storage blocked */ } mark(); }; });
+  let saved = null; try { saved = localStorage.getItem('villaChar'); } catch (e) { /* storage blocked */ }
+  if (saved === 'boy' || saved === 'girl') chooseChar(saved);
+  mark();
+})();
 camera.position.set(P.x, EYE, P.z);
 loop();
 try { window.dispatchEvent(new CustomEvent('villa:ready')); } catch (e) { /* multiplayer hook (Phase 1): lets multiplayer/ code know the game finished booting */ }
