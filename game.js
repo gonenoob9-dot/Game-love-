@@ -2228,12 +2228,19 @@ function placeBaby(s) {
   g.rotation.y = s.hd > 0 ? Math.PI / 2 : -Math.PI / 2; g.visible = true;
   refreshHeld();
 }
+const babyBeds = () => [...cribs, ...spots.filter(s => s.type === 'sleep')];   // same order on every client -> bed ids
+const babyNet = { holder: null, clone: null, carrier: null };   // multiplayer: somebody else is carrying the baby
+function babyDropRemote() {
+  if (babyNet.clone && babyNet.clone.group.parent) babyNet.clone.group.parent.remove(babyNet.clone.group);
+  if (babyNet.carrier && babyNet.carrier.setCradle) babyNet.carrier.setCradle(false);
+  babyNet.holder = babyNet.carrier = null;
+}
 const babyOk = () => !(driving || seat || hug || swimming || buyOpen || phoneOpen || feed || play);
 const nearBaby = () => { if (baby.state !== 'bed' || !babyOk()) return false; const p = baby.grp.group.position; return Math.hypot(P.x - p.x, P.z - p.z) < 1.9 && Math.abs(P.y - baby.bed.by) < 1.3; };
 const bedForBaby = () => baby.state === 'held' && babyOk() ? [...cribs, ...spots.filter(s => s.type === 'sleep')].find(s => Math.hypot(P.x - s.px, P.z - s.pz) < (s.type === 'crib' ? 2.0 : 2.4) && Math.abs(P.y - s.by) < 1.3) : null;
 function babyAction() {
-  if (nearBaby()) { baby.state = 'held'; baby.grp.group.visible = false; refreshHeld(); toast('👶 បីកូនហើយ ❤️'); return true; }
-  const b = bedForBaby(); if (b) { placeBaby(b); toast(b.type === 'crib' ? '🛏 ដាក់កូនក្នុងគ្រែតូចហើយ 😴' : '🛏 ដាក់កូនលើគ្រែហើយ 😴'); return true; }
+  if (nearBaby()) { baby.state = 'held'; if (window.VillaGame && window.VillaGame.babyChanged) window.VillaGame.babyChanged('pick'); baby.grp.group.visible = false; refreshHeld(); toast('👶 បីកូនហើយ ❤️'); return true; }
+  const b = bedForBaby(); if (b) { placeBaby(b); if (window.VillaGame && window.VillaGame.babyChanged) window.VillaGame.babyChanged('place', babyBeds().indexOf(b)); toast(b.type === 'crib' ? '🛏 ដាក់កូនក្នុងគ្រែតូចហើយ 😴' : '🛏 ដាក់កូនលើគ្រែហើយ 😴'); return true; }
   return false;
 }
 const babyBtn = document.createElement('button'); babyBtn.id = 'babyBtn'; document.body.appendChild(babyBtn);
@@ -2704,6 +2711,27 @@ function loop() {
 window.VillaGame = {
   frame: null,   // set by multiplayer/remoteSync.js; called once per rendered frame with dt
   doorChanged: null,   // set by multiplayer/remoteSync.js; called when THIS player opens/closes a door
+  babyChanged: null,
+  tickBaby() {   // keep the baby in the carrier's arms (their avatar may be created or replaced at any time)
+    if (!babyNet.holder || !this.getRemoteAvatar) return;
+    const av = this.getRemoteAvatar(babyNet.holder);
+    if (!av) { if (babyNet.clone && babyNet.clone.group.parent) babyNet.clone.group.parent.remove(babyNet.clone.group); babyNet.carrier = null; return; }
+    if (!babyNet.clone) { babyNet.clone = makeBaby(); babyNet.clone.group.position.set(0, 1.12, 0.3); babyNet.clone.group.rotation.y = Math.PI / 2; babyNet.clone.group.scale.setScalar(1.1); }
+    if (babyNet.clone.group.parent !== av.group) av.group.add(babyNet.clone.group);
+    if (babyNet.carrier !== av) { if (babyNet.carrier && babyNet.carrier.setCradle) babyNet.carrier.setCradle(false); babyNet.carrier = av; }
+    if (av.setCradle) av.setCradle(true);
+    babyNet.clone.group.visible = true;
+  },
+  setBabyState(d, selfId) {   // the server's word about the baby: carried by somebody, or lying in bed `bed`
+    if (!d) { babyDropRemote(); return; }
+    if (d.st === 'held' && d.by && d.by !== selfId) {
+      baby.state = 'remote'; baby.grp.group.visible = false; babyNet.holder = d.by; refreshHeld();   // (also takes it out of our own arms if a race made us hold it too)
+    } else if (d.st === 'bed') {
+      babyDropRemote();
+      const b = babyBeds()[d.bed];
+      if (b && !(baby.state === 'held' && !d.reject)) placeBaby(b); else if (!b && baby.state === 'remote') { baby.state = 'bed'; baby.grp.group.visible = true; }
+    } else if (d.st === 'held' && d.by === selfId) { babyDropRemote(); }
+  },
   getDog: () => ({ x: dog.x, z: dog.z, yaw: dog.yaw, sp: dog.sp, sl: dog.state === 'sleep' || dog.state === 'wake' ? 1 : 0, sn: dog.sniff > 0 ? 1 : 0 }),
   dogFollow(on) { dogNet.follow = !!on; if (!on) dogNet.t = null; },
   setDog(d) { dogNet.t = d; dogNet.at = performance.now(); },

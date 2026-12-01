@@ -72,6 +72,8 @@ export class RemotePlayers {
   _unride(e) { if (e.rveh !== undefined && e.rveh >= 0) { try { if (this.bridge.unrideVehicle) this.bridge.unrideVehicle(e.id, e.rveh); } catch (err) { this.log.error('[remote] unride failed', err); } } e.rveh = -1; }
   _releaseVeh(e) { if (e.veh !== undefined && e.veh >= 0) { try { if (this.bridge.releaseVehicle) this.bridge.releaseVehicle(e.id, e.veh); } catch (err) { this.log.error('[remote] release failed', err); } } e.veh = -1; }
 
+  getAvatar(id) { const e = this.remotes.get(id); return e && e.avatar ? e.avatar : null; }
+
   /** Where a remote player currently is (as drawn), or null. */
   getPose(id) { const e = this.remotes.get(id); return e && e.avatar && e.last ? { x: e.last.x, y: e.last.y, z: e.last.z } : null; }
 
