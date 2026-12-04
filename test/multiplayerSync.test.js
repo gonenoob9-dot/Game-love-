@@ -105,7 +105,7 @@ t('invalid movement data is rejected and never relayed', () => {
     { ...good, x: NaN }, { ...good, y: Infinity }, { ...good, z: -Infinity }, { ...good, yaw: 'a' }, { ...good, x: '5' },
     { ...good, x: 1e9 }, { ...good, z: -1e9 }, { ...good, y: 1e6 }, { ...good, y: -500 },
     { ...good, anim: 'fly' }, { ...good, anim: 5 }, { ...good, anim: undefined },
-    { ...good, char: 'dog' }, { ...good, char: {} }, { ...good, outfit: 3 }, { ...good, outfit: -1 }, { ...good, outfit: 1.5 }, { ...good, outfit: '1' },
+    { ...good, char: 'dog' }, { ...good, char: {} }, { ...good, outfit: 4 }, { ...good, outfit: -1 }, { ...good, outfit: 1.5 }, { ...good, outfit: '1' },
     { x: {}, y: 0, z: 0, yaw: 0, anim: 'idle', char: 'boy' },
     JSON.parse('{"__proto__":{"admin":true},"x":"1","y":0,"z":1,"yaw":0,"anim":"idle","char":"boy"}'),
   ];
@@ -119,7 +119,7 @@ t('invalid movement data is rejected and never relayed', () => {
 });
 
 t('validator normalises yaw, rounds numbers, strips unknown fields', () => {
-  const r = validateState({ x: 1.23456, y: 0, z: 2, yaw: 7, anim: 'idle', char: 'girl', evil: 1, outfit: 2 });
+  const r = validateState({ x: 1.23456, y: 0, z: 2, yaw: 7, anim: 'idle', char: 'girl', evil: 1, outfit: 3 });
   assert(r.ok); assert.strictEqual(r.state.x, 1.23); assert(r.state.yaw > -Math.PI && r.state.yaw <= Math.PI);
   assert.strictEqual(r.state.evil, undefined);
   assert.strictEqual(validateState({ x: 1, y: 0, z: 2, yaw: 0, anim: 'idle', char: 'girl' }).state.outfit, 0);

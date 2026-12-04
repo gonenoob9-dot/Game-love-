@@ -73,3 +73,6 @@ A vehicle bought in a room (`vehBuy`: uid, kind, colour, model) is relayed to th
 - **Hand cart:** one cart per room. Whoever takes it (`cart` take) or hitches it to a motorbike (`hitch`) owns it and streams its pose ~10x/s; the others see it glide. Nobody else can take it until it is parked; if the owner leaves it is parked where it stood.
 - **Bunches on the cart / trucks:** counts are kept by the server (`load` add/clear → `loadState`): the cart holds 6, a truck 12. Trucks are matched by the family-vehicle uid, so a Raptor bought before vehicle sharing (no uid) is local only. Selling clears the load for everybody; the money goes through the shared wallet.
 Untested in a real browser. Not shared: the walking animation of the player pulling the cart, collisions between the cart and other players.
+
+## Outfit 4 (uniform set 4)
+`models/ny_ny4.glb` and `models/g1_g1_4.glb` are the 4th wardrobe outfit of Ny Ny and G1 G1. The originals (9–12 MB, three 4096x4096 textures each) were converted to the same format as outfit 3 (one 1536x1536 base-colour texture, ~1.4 MB each, material set to metallic 0 / roughness 0.8, double sided; the normal and metal-rough maps were dropped). The server accepts outfits 0..3 (`MAX_OUTFIT`).
