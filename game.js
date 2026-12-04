@@ -1892,25 +1892,39 @@ const parkAnims = []; let parkT = 0; function parkStep(dt) { parkT += dt; for (c
     blk(FX, FZ, 8.8, 8.8, 0, 0.8);
     parkAnims.push((dt, t) => { spray.scale.y = 1 + Math.sin(t * 3) * 0.18; spray.position.y = 3.6 + Math.sin(t * 3) * 0.2; jets.forEach((j, i) => { j.scale.y = 1 + Math.sin(t * 4 + i) * 0.2; }); water.opacity = 0.78 + Math.sin(t * 1.5) * 0.05; });
   }
-  // ---- pond (east) at (-106, -214), with stones and lily pads ----
+  // ---- pond (east) at (-106, -214): a stone ring around dark deep water, with a calm surface, lily pads and stones ----
   {
-    const water = new THREE.MeshStandardMaterial({ color: 0x2a86b8, roughness: 0.06, metalness: 0.12, transparent: true, opacity: 0.86 });
-    const w = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 0.06, 40), water); w.scale.set(10.5, 1, 6.2); w.position.set(-106, 0.05, -214); w.receiveShadow = true; scene.add(w);
-    const rim = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 0.16, 40), M(0x9a948a, 0.9)); rim.scale.set(11.3, 1, 6.9); rim.position.set(-106, 0.0, -214); scene.add(rim);
-    blk(-106, -214, 20, 11.5, 0, 0.6);
-    for (let k = 0; k < 7; k++) { const a = k * 0.9 + 0.4, pad = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.35, 0.02, 12), M(0x3f9e45, 0.9)); pad.position.set(-106 + Math.cos(a) * (2 + k * 0.9), 0.1, -214 + Math.sin(a) * (1.2 + (k % 3) * 0.8)); scene.add(pad); }
-    for (let k = 0; k < 9; k++) { const a = k * 0.7, s = new THREE.Mesh(new THREE.DodecahedronGeometry(0.4 + (k % 3) * 0.12, 0), M(0x8d8a84, 0.95)); s.position.set(-106 + Math.cos(a) * 11.9, 0.2, -214 + Math.sin(a) * 7.1); s.castShadow = true; scene.add(s); }
-    parkAnims.push((dt, t) => { water.opacity = 0.84 + Math.sin(t * 1.1) * 0.04; });
+    const PXC = -106, PZC = -214, RXo = 10.8, RZo = 6.6, RXi = 9.9, RZi = 5.8;
+    const ell = (rx, rz, n = 48) => { const sh = new THREE.Shape(); for (let k = 0; k <= n; k++) { const a = k / n * Math.PI * 2; (k ? sh.lineTo : sh.moveTo).call(sh, Math.cos(a) * rx, Math.sin(a) * rz); } return sh; };
+    const ringShape = ell(RXo, RZo), hole = ell(RXi, RZi); ringShape.holes.push(hole);
+    const ring = new THREE.Mesh(new THREE.ExtrudeGeometry(ringShape, { depth: 0.3, bevelEnabled: false, curveSegments: 48 }), M(0xa39d92, 0.9));
+    ring.rotation.x = -Math.PI / 2; ring.position.set(PXC, 0, PZC); ring.castShadow = true; ring.receiveShadow = true; scene.add(ring);   // stone rim, top at y 0.3
+    const bottom = new THREE.Mesh(new THREE.CircleGeometry(1, 48), new THREE.MeshBasicMaterial({ color: 0x14506f })); bottom.rotation.x = -Math.PI / 2; bottom.scale.set(RXi, RZi, 1); bottom.position.set(PXC, 0.03, PZC); scene.add(bottom);
+    const water = new THREE.MeshStandardMaterial({ color: 0x3aa6d8, roughness: 0.05, metalness: 0.1, transparent: true, opacity: 0.72, depthWrite: false });
+    const surf = new THREE.Mesh(new THREE.CircleGeometry(1, 48), water); surf.rotation.x = -Math.PI / 2; surf.scale.set(RXi + 0.05, RZi + 0.05, 1); surf.position.set(PXC, 0.2, PZC); surf.renderOrder = 1; scene.add(surf);   // surface sits below the rim top: no shared plane, no flicker
+    blk(PXC, PZC, RXo * 2, RZo * 2, 0, 0.7);
+    for (let k = 0; k < 7; k++) { const a = k * 0.9 + 0.4, pad = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.35, 0.02, 12), M(0x3f9e45, 0.9)); pad.position.set(PXC + Math.cos(a) * (2 + k * 0.85), 0.225, PZC + Math.sin(a) * (1.1 + (k % 3) * 0.7)); scene.add(pad); }
+    for (let k = 0; k < 9; k++) { const a = k * 0.7 + 0.2, st = new THREE.Mesh(new THREE.DodecahedronGeometry(0.4 + (k % 3) * 0.12, 0), M(0x8d8a84, 0.95)); st.position.set(PXC + Math.cos(a) * (RXo + 0.9), 0.25, PZC + Math.sin(a) * (RZo + 0.9)); st.castShadow = true; scene.add(st); }
+    parkAnims.push((dt, t) => { surf.position.y = 0.2 + Math.sin(t * 1.2) * 0.012; });
   }
   // ---- playground (west): swings, slide, seesaw, sandbox ----
   {
     const RED = 0xe63946, YEL = 0xffd43b, BLU = 0x2563eb, GRN = 0x2f9e44;
-    // swing set: frame along x at z -214, two swings
-    for (const sx of [-1, 1]) for (const sz of [-1, 1]) box(-168 + sx * 3, 0, -214 + sz * 1.1, 0.18, 3.0, 0.18, BLU, false);
-    box(-168, 3.0, -214, 6.4, 0.2, 0.22, BLU, false); blk(-171, -214, 0.4, 2.6, 0, 3.0); blk(-165, -214, 0.4, 2.6, 0, 3.0);
+    // swing set: two A-frame ends joined by a top bar (along x at z -214), two swings hanging from it
+    const SX = -168, SZ = -214, TOPY = 3.0, FRAME = 0x3b82f6, CAP = 0xffd43b;
+    for (const sx of [-3, 3]) {
+      for (const sz of [-1, 1]) { const leg = box(SX + sx, 0, SZ, 0.16, 3.2, 0.16, FRAME, false); leg.position.set(SX + sx, 1.5, SZ + sz * 0.62); leg.rotation.x = -sz * 0.4; }   // slanted legs (A shape)
+      blk(SX + sx, SZ, 0.5, 2.6, 0, 2.2);
+    }
+    box(SX, TOPY, SZ, 6.4, 0.18, 0.18, FRAME, false);                                         // top bar
+    for (const sx of [-3.2, 3.2]) box(SX + sx, TOPY, SZ, 0.22, 0.22, 0.22, CAP, false);       // yellow caps
     const swings = [];
-    for (const sx of [-1.2, 1.2]) { const g = new THREE.Group(); g.position.set(-168 + sx, 3.0, -214); scene.add(g); for (const o of [-0.3, 0.3]) { const r = new THREE.Mesh(G, mt(DARK)); r.scale.set(0.04, 2.2, 0.04); r.position.set(o, -1.1, 0); g.add(r); } const s = new THREE.Mesh(G, mt(RED)); s.scale.set(0.8, 0.07, 0.35); s.position.set(0, -2.2, 0); s.castShadow = true; g.add(s); swings.push(g); }
-    parkAnims.push((dt, t) => swings.forEach((g, i) => { g.rotation.x = Math.sin(t * 1.6 + i * 1.3) * 0.28; }));
+    for (const sx of [-1.3, 1.3]) {
+      const g = new THREE.Group(); g.position.set(SX + sx, TOPY, SZ); scene.add(g);
+      for (const o of [-0.32, 0.32]) { const r = new THREE.Mesh(G, mt(0xb8bcc4)); r.scale.set(0.03, 2.1, 0.03); r.position.set(o, -1.05, 0); g.add(r); }   // chains
+      const seat = new THREE.Mesh(G, mt(RED)); seat.scale.set(0.8, 0.07, 0.34); seat.position.set(0, -2.12, 0); seat.castShadow = true; g.add(seat); swings.push(g);
+    }
+    parkAnims.push((dt, t) => swings.forEach((g, i) => { g.rotation.x = Math.sin(t * 1.5 + i * 1.1) * 0.3; }));
     // slide: ladder tower + slope
     box(-158, 0, -222, 1.6, 0.15, 1.6, YEL, false); for (const sx of [-1, 1]) for (const sz of [-1, 1]) box(-158 + sx * 0.7, 0, -222 + sz * 0.7, 0.12, 2.4, 0.12, RED, false);
     box(-158, 2.4, -222, 1.8, 0.12, 1.8, YEL, false); blk(-158, -222, 1.7, 1.7, 0, 2.4);
