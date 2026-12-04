@@ -348,7 +348,7 @@ box(5, U, 1.5, 1.6, 0.8, 0.4, WOOD); plant(0.7, 6.3, U); photoFrame(0.12, U + 1.
 
 /* ================= OUTDOORS ================= */
 const gShape = new THREE.Shape();                                  // grass ground with a hole where the pool is (shape y = -world z)
-gShape.moveTo(-330, -310); gShape.lineTo(180, -310); gShape.lineTo(180, 170); gShape.lineTo(-330, 170); gShape.closePath();
+gShape.moveTo(-330, -310); gShape.lineTo(180, -310); gShape.lineTo(180, 290); gShape.lineTo(-330, 290); gShape.closePath();
 const gHole = new THREE.Path(); gHole.moveTo(-5, 10.5); gHole.lineTo(-5, 16.5); gHole.lineTo(5, 16.5); gHole.lineTo(5, 10.5); gHole.closePath(); gShape.holes.push(gHole);
 const ground = new THREE.Mesh(new THREE.ShapeGeometry(gShape), repMat(grassTex, 0.25, 0.25, 1));
 ground.rotation.x = -Math.PI / 2; ground.position.set(0, -0.01, 0); ground.receiveShadow = true; scene.add(ground);
@@ -807,7 +807,7 @@ box(-136, 0, 11.5, 6, 0.05, 223, ASPH, false, false);                           
 box(-136, 0, 84, 6, 0.09, 8.4, ASPH, false, false);                                            // junction patch (covers the sidewalks)
 for (let z = -98; z < 122; z += 4) if (Math.abs(z - 84) > 5) box(-136, 0.06, z, 0.15, 0.01, 1.8, WHITE, false, false);
 for (const [a, b] of [[-100, 79.8], [88.2, 123]]) for (const sx of [-1, 1]) box(-136 + sx * 3.7, 0, (a + b) / 2, 1.4, 0.07, b - a, 0xbdb8ae, false, false);
-for (const z of [-99.7, 122.7]) { box(-136, 0, z, 6.4, 0.9, 0.3, 0xc0392b); box(-136, 0.9, z, 6.4, 0.15, 0.3, WHITE, false); }   // dead-end barriers
+for (const z of [122.7]) { box(-136, 0, z, 6.4, 0.9, 0.3, 0xc0392b); box(-136, 0.9, z, 6.4, 0.15, 0.3, WHITE, false); }   // dead-end barriers
 for (let z = -94, i = 0; z < 122; z += 14, i++) {
   if (z > -80 && z < -44) continue;                                                            // keep the dealership front clear                                              // street lamps + trees along the cross road
   const sx = i % 2 ? -139.2 : -132.8, dir = sx < -136 ? 1 : -1;
@@ -1407,7 +1407,7 @@ function carStep(v, dt) {
   v.fuel = Math.max(0, v.fuel - Math.abs(v.v) * dt * v.burn * (boost ? 1.6 : 1));
   if (on && v.fuel < 0.15 && !v.warned) { v.warned = true; toast(v.fuel <= 0 ? '⛽ អស់សាំងហើយ! ទៅស្ថានីយ៍សាំងនៅចុងផ្លូវខាងកើត' : '⛽ សាំងជិតអស់ហើយ'); } else if (v.fuel > 0.3) v.warned = false;
   const hit = carResolve(v); if (hit > 0.001) v.v *= Math.max(0.2, 1 - hit * 5);
-  v.x = Math.max(-230, Math.min(175, v.x)); v.z = Math.max(-110, Math.min(125, v.z));
+  v.x = Math.max(-230, Math.min(175, v.x)); v.z = Math.max(-258, Math.min(125, v.z));
   v.spin += v.v * dt / v.wr;
   v.group.position.set(v.x, 0, v.z); v.group.rotation.y = v.h;
   v.wheels.forEach(w => { w.spin.rotation.x = v.spin; if (w.front) w.pivot.rotation.y = -v.steer; });
@@ -1829,6 +1829,132 @@ function spawnBartender() {
     if (!c.walking() && t > nx) { t = 0; nx = 4 + Math.random() * 6; c.walkTo(-183 + Math.random() * 4, 76.75); }
   } }], () => {});
 }
+/* ================= SOUTH ROAD EXTENSION + FAMILY PARK (the cross road beside the car & moto shop continues south to a park) ================= */
+// the cross road (x -139 .. -133) used to dead-end at z -100; it now runs on to the park gate at z -204
+const parkAnims = []; let parkT = 0; function parkStep(dt) { parkT += dt; for (const f of parkAnims) f(dt, parkT); }                                                                         // small per-frame animations (fountain, ferris wheel)
+{
+  const RX = -136, Z0 = -100, Z1 = -204, PAV = 0xd8cfc0, PAV2 = 0xc9bfae, GRASS2 = 0x4f9a3b;
+  const B = (x, y, z, w, h, d, mat, col = false, cast = true) => box(x, y, z, w, h, d, mat, col, cast);
+  box(RX, 0, (Z0 + Z1) / 2, 6, 0.05, Math.abs(Z1 - Z0) + 0.4, ASPH, false, false);                  // the road
+  for (let z = Z0 - 2; z > Z1 + 2; z -= 4) B(RX, 0.06, z, 0.15, 0.01, 1.8, WHITE);                  // dashed centre line
+  for (const sx of [-1, 1]) B(RX + sx * 3.7, 0, (Z0 + Z1) / 2, 1.4, 0.07, Math.abs(Z1 - Z0) + 0.4, 0xbdb8ae);   // sidewalks
+  for (let z = Z0 - 10, i = 1; z > Z1 + 6; z -= 14, i++) {                                            // street lamps + trees along the new stretch
+    const sx = i % 2 ? -139.2 : -132.8, dir = sx < RX ? 1 : -1;
+    box(sx, 0, z, 0.12, 4.2, 0.12, DARK); box(sx + dir * 0.5, 4.1, z, 1.1, 0.1, 0.12, DARK, false); box(sx + dir * 0.9, 4.0, z, 0.35, 0.12, 0.25, new THREE.MeshBasicMaterial({ color: 0xfff2c0 }), false, false);
+    tree(i % 2 ? -142.5 : -129.5, z - 7, 1 + (i % 3) * 0.1);
+  }
+  // direction sign at the old dead end
+  box(-131.6, 0, -106, 0.12, 2.4, 0.12, DARK);
+  board(-131.6, 2.4, -106, 4.2, 1.0, labelTex([['▼ PARK · 100 m', 46, 40], ['🌳 សួនកំសាន្ត', 34, 88]], 512, 128, '#14532d', '#ffffff')).rotation.y = Math.PI;
+  // ---- park gate: bollards across the road (people pass, vehicles do not) + an arch with the sign ----
+  for (let k = -2; k <= 2; k++) box(RX + k * 1.2, 0, Z1 + 0.4, 0.28, 0.9, 0.28, [0xc0392b, 0xc0392b, 0xffffff, 0xffffff, 0xc0392b, 0xc0392b]);
+  for (const sx of [-1, 1]) { box(RX + sx * 4.2, 0, Z1, 0.7, 4.6, 0.7, 0xe9e6df); box(RX + sx * 4.2, 4.6, Z1, 0.9, 0.2, 0.9, 0x1d3557, false); }
+  box(RX, 4.6, Z1, 9.6, 0.5, 0.6, 0x1d3557, false);
+  board(RX, 5.2, Z1 + 0.2, 8.4, 1.5, labelTex([['FAMILY PARK', 76, 58], ['សួនច្បារកំសាន្ត', 44, 118]], 768, 160, '#14532d', '#ffd43b')).rotation.y = Math.PI;
+  // ---- the park: x -184 .. -88, z -204 .. -252 (grass is already there; paths, hedge, features on top) ----
+  const PX0 = -184, PX1 = -88, PZ0 = -204, PZ1 = -252, PCX = (PX0 + PX1) / 2, PCZ = (PZ0 + PZ1) / 2;
+  box(PCX, 0, PCZ, PX1 - PX0, 0.012, PZ0 - PZ1, GRASS2, false, false);                                // a slightly different green marks the park
+  box(RX, 0.014, -228, 5, 0.02, 48, PAV, false, false);                                                // main promenade
+  box(PCX, 0.016, -226, PX1 - PX0 - 6, 0.02, 3.2, PAV, false, false);                                  // cross path
+  box(-166, 0.016, -240, 3, 0.02, 20, PAV2, false, false); box(-106, 0.016, -240, 3, 0.02, 20, PAV2, false, false);   // side paths down to the far lawns
+  // low hedge around the park (gaps at the gate)
+  const hedge = 0x2f7d32;
+  box((PX0 + RX - 4) / 2, 0, PZ0, RX - 4 - PX0, 0.9, 0.6, hedge, true); box((PX1 + RX + 4) / 2, 0, PZ0, PX1 - RX - 4, 0.9, 0.6, hedge, true);
+  box(PCX, 0, PZ1, PX1 - PX0, 0.9, 0.6, hedge, true); box(PX0, 0, PCZ, 0.6, 0.9, PZ0 - PZ1, hedge, true); box(PX1, 0, PCZ, 0.6, 0.9, PZ0 - PZ1, hedge, true);
+  // lamps along the promenade and the cross path
+  const lamp = (x, z) => { box(x, 0, z, 0.12, 3.6, 0.12, DARK); box(x, 3.5, z, 0.4, 0.14, 0.4, DARK, false); box(x, 3.3, z, 0.28, 0.22, 0.28, new THREE.MeshBasicMaterial({ color: 0xfff2c0 }), false, false); };
+  for (const z of [-210, -218, -234, -242]) { lamp(RX - 3.2, z); lamp(RX + 3.2, z); }
+  for (const x of [-176, -156, -116, -96]) lamp(x, -224.2);
+  // flower beds
+  const bed = (x, z, w, d, cols) => { box(x, 0, z, w, 0.25, d, 0x8d6e63, true); for (let i = 0; i < 9; i++) box(x - w / 2 + 0.35 + (i % 3) * (w - 0.7) / 2, 0.25, z - d / 2 + 0.35 + Math.floor(i / 3) * (d - 0.7) / 2, 0.3, 0.3, 0.3, cols[i % cols.length], false, false); };
+  bed(-146, -212, 3.2, 2.2, [0xff4d6d, 0xffd43b, 0xff9f1c]); bed(-126, -212, 3.2, 2.2, [0xc77dff, 0xffffff, 0xff6b9d]);
+  bed(-146, -240, 3.2, 2.2, [0xffd43b, 0xff4d6d]); bed(-126, -240, 3.2, 2.2, [0xffffff, 0xc77dff]);
+  // benches (each seats two): along the promenade, facing it
+  const bench = (x, z, face) => {
+    const ns = face === 'N' || face === 'S', f = { N: [0, -1, 0], S: [0, 1, Math.PI], W: [-1, 0, Math.PI / 2], E: [1, 0, -Math.PI / 2] }[face];
+    const w = ns ? 1.9 : 0.55, d = ns ? 0.55 : 1.9;
+    box(x, 0.42, z, w, 0.08, d, 0x8a5a2b, false); box(x - f[0] * 0.22 * (ns ? 0 : 1), 0.5, z - f[1] * 0.22 * (ns ? 1 : 0), ns ? w : 0.1, 0.5, ns ? 0.1 : d, 0x8a5a2b, false);   // seat + back (behind the seat)
+    for (const o of [-0.8, 0.8]) box(ns ? x + o : x, 0, ns ? z : z + o, ns ? 0.1 : 0.45, 0.42, ns ? 0.45 : 0.1, 0x37474f, false);
+    blk(x, z, w + 0.1, d + 0.1, 0, 0.5);
+    for (const o of [-0.45, 0.45]) { const sx = ns ? x + o : x, sz = ns ? z : z + o; sitSpot(sx, sz, 0, f[2], sx + f[0] * 1.1, sz + f[1] * 1.1, null); }
+  };
+  for (const z of [-212, -220, -236, -244]) { bench(RX - 4.4, z, 'E'); bench(RX + 4.4, z, 'W'); }
+  bench(-170, -228.6, 'S'); bench(-100, -228.6, 'S'); bench(-170, -223.4, 'N'); bench(-100, -223.4, 'N');
+  // ---- central fountain at (RX, -226) ----
+  {
+    const FX = RX, FZ = -226, stone = M(0xcfcac0, 0.8), water = new THREE.MeshStandardMaterial({ color: 0x3aa0d8, roughness: 0.08, metalness: 0.1, transparent: true, opacity: 0.82 });
+    const mk = (geo, mat, x, y, z) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = true; m.receiveShadow = true; scene.add(m); return m; };
+    mk(new THREE.CylinderGeometry(4.3, 4.5, 0.7, 40), stone, FX, 0.35, FZ); mk(new THREE.CylinderGeometry(3.8, 3.8, 0.05, 40), water, FX, 0.62, FZ);
+    mk(new THREE.CylinderGeometry(0.55, 0.8, 1.8, 16), stone, FX, 1.4, FZ); mk(new THREE.CylinderGeometry(1.9, 0.9, 0.35, 28), stone, FX, 2.2, FZ);
+    mk(new THREE.CylinderGeometry(1.6, 1.6, 0.05, 28), water, FX, 2.4, FZ);
+    const spray = mk(new THREE.ConeGeometry(0.35, 2.2, 12), new THREE.MeshBasicMaterial({ color: 0xcfeeff, transparent: true, opacity: 0.55 }), FX, 3.6, FZ);
+    const jets = []; for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4, j = mk(new THREE.ConeGeometry(0.1, 1.5, 8), new THREE.MeshBasicMaterial({ color: 0xcfeeff, transparent: true, opacity: 0.5 }), FX + Math.cos(a) * 2.6, 1.4, FZ + Math.sin(a) * 2.6); j.rotation.z = Math.cos(a) * 0.35; j.rotation.x = -Math.sin(a) * 0.35; jets.push(j); }
+    blk(FX, FZ, 8.8, 8.8, 0, 0.8);
+    parkAnims.push((dt, t) => { spray.scale.y = 1 + Math.sin(t * 3) * 0.18; spray.position.y = 3.6 + Math.sin(t * 3) * 0.2; jets.forEach((j, i) => { j.scale.y = 1 + Math.sin(t * 4 + i) * 0.2; }); water.opacity = 0.78 + Math.sin(t * 1.5) * 0.05; });
+  }
+  // ---- pond (east) at (-106, -214), with stones and lily pads ----
+  {
+    const water = new THREE.MeshStandardMaterial({ color: 0x2a86b8, roughness: 0.06, metalness: 0.12, transparent: true, opacity: 0.86 });
+    const w = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 0.06, 40), water); w.scale.set(10.5, 1, 6.2); w.position.set(-106, 0.05, -214); w.receiveShadow = true; scene.add(w);
+    const rim = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 0.16, 40), M(0x9a948a, 0.9)); rim.scale.set(11.3, 1, 6.9); rim.position.set(-106, 0.0, -214); scene.add(rim);
+    blk(-106, -214, 20, 11.5, 0, 0.6);
+    for (let k = 0; k < 7; k++) { const a = k * 0.9 + 0.4, pad = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.35, 0.02, 12), M(0x3f9e45, 0.9)); pad.position.set(-106 + Math.cos(a) * (2 + k * 0.9), 0.1, -214 + Math.sin(a) * (1.2 + (k % 3) * 0.8)); scene.add(pad); }
+    for (let k = 0; k < 9; k++) { const a = k * 0.7, s = new THREE.Mesh(new THREE.DodecahedronGeometry(0.4 + (k % 3) * 0.12, 0), M(0x8d8a84, 0.95)); s.position.set(-106 + Math.cos(a) * 11.9, 0.2, -214 + Math.sin(a) * 7.1); s.castShadow = true; scene.add(s); }
+    parkAnims.push((dt, t) => { water.opacity = 0.84 + Math.sin(t * 1.1) * 0.04; });
+  }
+  // ---- playground (west): swings, slide, seesaw, sandbox ----
+  {
+    const RED = 0xe63946, YEL = 0xffd43b, BLU = 0x2563eb, GRN = 0x2f9e44;
+    // swing set: frame along x at z -214, two swings
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) box(-168 + sx * 3, 0, -214 + sz * 1.1, 0.18, 3.0, 0.18, BLU, false);
+    box(-168, 3.0, -214, 6.4, 0.2, 0.22, BLU, false); blk(-171, -214, 0.4, 2.6, 0, 3.0); blk(-165, -214, 0.4, 2.6, 0, 3.0);
+    const swings = [];
+    for (const sx of [-1.2, 1.2]) { const g = new THREE.Group(); g.position.set(-168 + sx, 3.0, -214); scene.add(g); for (const o of [-0.3, 0.3]) { const r = new THREE.Mesh(G, mt(DARK)); r.scale.set(0.04, 2.2, 0.04); r.position.set(o, -1.1, 0); g.add(r); } const s = new THREE.Mesh(G, mt(RED)); s.scale.set(0.8, 0.07, 0.35); s.position.set(0, -2.2, 0); s.castShadow = true; g.add(s); swings.push(g); }
+    parkAnims.push((dt, t) => swings.forEach((g, i) => { g.rotation.x = Math.sin(t * 1.6 + i * 1.3) * 0.28; }));
+    // slide: ladder tower + slope
+    box(-158, 0, -222, 1.6, 0.15, 1.6, YEL, false); for (const sx of [-1, 1]) for (const sz of [-1, 1]) box(-158 + sx * 0.7, 0, -222 + sz * 0.7, 0.12, 2.4, 0.12, RED, false);
+    box(-158, 2.4, -222, 1.8, 0.12, 1.8, YEL, false); blk(-158, -222, 1.7, 1.7, 0, 2.4);
+    const sl = box(-158, 1.2, -224.6, 0.9, 0.08, 3.6, RED, false); sl.rotation.x = -0.58; sl.position.set(-158, 1.25, -224.55);
+    for (let i = 0; i < 5; i++) box(-158, 0.3 + i * 0.45, -220.95, 1.0, 0.07, 0.1, DARK, false);
+    // seesaw
+    box(-168, 0, -224, 0.3, 0.5, 0.3, DARK, false); const ss = box(-168, 0.5, -224, 0.45, 0.1, 4.2, GRN, false); ss.rotation.x = 0.14;
+    // sandbox
+    box(-176, 0, -213, 5, 0.3, 0.2, 0x8d6e63, true); box(-176, 0, -219, 5, 0.3, 0.2, 0x8d6e63, true); box(-178.4, 0, -216, 0.2, 0.3, 6, 0x8d6e63, true); box(-173.6, 0, -216, 0.2, 0.3, 6, 0x8d6e63, true);
+    box(-176, 0, -216, 4.6, 0.12, 5.6, 0xe6cf9a, false, false);
+  }
+  // ---- gazebo (east lawn) at (-110, -240) with benches inside ----
+  {
+    const GX = -110, GZ = -240;
+    box(GX, 0, GZ, 7.2, 0.2, 7.2, 0xe9e6df, false); for (const sx of [-1, 1]) for (const sz of [-1, 1]) box(GX + sx * 3.2, 0.2, GZ + sz * 3.2, 0.3, 3.2, 0.3, 0xf1ece2, true);
+    const roof = new THREE.Mesh(new THREE.ConeGeometry(6, 2.2, 4), M(0xb23a48, 0.7)); roof.rotation.y = Math.PI / 4; roof.position.set(GX, 4.5, GZ); roof.castShadow = true; scene.add(roof);
+    box(GX, 3.4, GZ, 7.0, 0.2, 7.0, 0xf1ece2, false);
+    box(GX - 2.4, 0.2, GZ, 0.5, 0.45, 3.2, 0x8a5a2b, true); box(GX + 2.4, 0.2, GZ, 0.5, 0.45, 3.2, 0x8a5a2b, true);
+    for (const o of [-0.8, 0.8]) { sitSpot(GX - 2.4, GZ + o, 0.2, -Math.PI / 2, GX - 1.2, GZ + o, null); sitSpot(GX + 2.4, GZ + o, 0.2, Math.PI / 2, GX + 1.2, GZ + o, null); }
+  }
+  // ---- picnic tables (west lawn) ----
+  for (const [tx, tz] of [[-174, -240], [-162, -244]]) {
+    box(tx, 0.75, tz, 2.0, 0.1, 1.0, 0x9c6b3a, true); box(tx, 0, tz, 0.2, 0.75, 0.9, 0x6b4a2f, false);
+    for (const sz of [-1, 1]) { box(tx, 0.42, tz + sz * 0.9, 2.0, 0.08, 0.35, 0x8a5a2b, false); for (const o of [-0.5, 0.5]) sitSpot(tx + o, tz + sz * 0.9, 0, sz > 0 ? 0 : Math.PI, tx + o, tz + sz * 1.9, null); }
+  }
+  // ---- ferris wheel (far east) at (-94, -240): looks from the promenade, turns slowly (for show) ----
+  {
+    const WX = -94, WZ = -240, WY = 8.8, R = 7.2, root = new THREE.Group(); root.position.set(WX, WY, WZ); root.rotation.y = Math.PI / 2; scene.add(root);
+    const wheel = new THREE.Group(); root.add(wheel);
+    const add = (geo, mat, x, y, z, rz = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.z = rz; m.castShadow = true; return m; };
+    for (const zz of [-0.7, 0.7]) { const rim = add(new THREE.TorusGeometry(R, 0.13, 8, 48), M(0xf8f9fa, 0.5), 0, 0, zz); wheel.add(rim); }
+    for (let k = 0; k < 6; k++) wheel.add(add(new THREE.BoxGeometry(R * 2, 0.1, 0.1), M(0xe9ecef, 0.6), 0, 0, 0, k * Math.PI / 6));
+    wheel.add(add(new THREE.CylinderGeometry(0.5, 0.5, 1.8, 16), M(0xd62828, 0.6), 0, 0, 0)); wheel.children[wheel.children.length - 1].rotation.x = Math.PI / 2;
+    const cabCols = [0xe63946, 0xffd43b, 0x2563eb, 0x2f9e44, 0xff8c42, 0xc77dff, 0x06b6d4, 0xff6b9d], cabs = [];
+    for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4, hang = new THREE.Group(); hang.position.set(Math.cos(a) * R, Math.sin(a) * R, 0); const cab = new THREE.Mesh(G, mt(cabCols[k])); cab.scale.set(1.3, 1.0, 1.4); cab.position.y = -0.8; cab.castShadow = true; hang.add(cab); const roofc = new THREE.Mesh(G, mt(0xffffff)); roofc.scale.set(1.5, 0.12, 1.6); roofc.position.y = -0.22; hang.add(roofc); wheel.add(hang); cabs.push(hang); }
+    for (const zz of [-1.1, 1.1]) for (const s of [-1, 1]) { const leg = add(new THREE.BoxGeometry(0.3, 9.9, 0.3), M(0x1d3557, 0.6), s * 2.4, -WY / 2 + 0.05, zz, -s * 0.27); root.add(leg); }
+    for (const zz of [-1.1, 1.1]) for (const s of [-1, 1]) blk(WX + zz, WZ + s * 4.4, 0.7, 0.7, 0, 9);
+    box(WX, 0, WZ, 5, 0.12, 12, 0xcfc8bb, false, false);
+    parkAnims.push((dt, t) => { wheel.rotation.z = t * 0.12; for (const c of cabs) c.rotation.z = -wheel.rotation.z; });
+  }
+  // ---- trees: ring around the lawns ----
+  [[-178, -210], [-178, -232], [-178, -248], [-150, -248], [-122, -250], [-92, -250], [-92, -232], [-120, -206], [-150, -206], [-186, -222], [-170, -206], [-100, -206], [-130, -250], [-148, -232], [-124, -232], [-84, -222]].forEach(([x, z], i) => tree(x, z, 1 + (i % 4) * 0.12));
+}
+
 /* ---- car & moto shop: buy a vehicle (Buy -> Car/Moto -> pick -> confirm) ---- */
 const CATALOG = {
   car: [{ name: 'ឡានខៀវ', col: 0x1d6fb8, price: 12000 }, { name: 'ឡានលឿង', col: 0xe9c46a, price: 15000 }, { name: 'ឡានបៃតង', col: 0x2a9d8f, price: 18000 }, { name: 'ឡានក្រហម', col: 0xb02a2a, price: 22000 }, { name: 'Ford Raptor F-150', col: 0x0d0d10, price: 45000, model: 'raptor', img: raptorImg }],
@@ -2722,7 +2848,7 @@ function update(dt) {
   const sp = swimNow ? (keys.ShiftLeft ? 3.4 : 2.4) : wadeNow ? 2.8 : (keys.ShiftLeft ? 6.5 : 4.2), yaw = camera.rotation.y, sn = Math.sin(yaw), cs = Math.cos(yaw);
   const tx = (-sn * f + cs * s) * n * sp, tz = (-cs * f - sn * s) * n * sp, k = 1 - Math.exp(-dt * 12);
   vx += (tx - vx) * k; vz += (tz - vz) * k;
-  P.x = Math.max(-230, Math.min(175, P.x + vx * dt)); P.z = Math.max(-110, Math.min(125, P.z + vz * dt));
+  P.x = Math.max(-230, Math.min(175, P.x + vx * dt)); P.z = Math.max(-258, Math.min(125, P.z + vz * dt));
   resolve(); carPushPlayer();
 
   if (swimNow) swimStep(dt, f); else {
@@ -2744,7 +2870,7 @@ function update(dt) {
     d.col.on = d.ang < 0.8;
   }
   eyePos.copy(camera.position);
-  girl.update(dt); boy.update(dt); dogStep(dt); babyStep(dt); shopStep(dt); aiDriveStep(dt); pcStep(dt); fridgeStep(dt); fuelStep(dt); poolStep(dt); cookStep(dt); eatingStep(dt);
+  girl.update(dt); boy.update(dt); dogStep(dt); parkStep(dt); babyStep(dt); shopStep(dt); aiDriveStep(dt); pcStep(dt); fridgeStep(dt); fuelStep(dt); poolStep(dt); cookStep(dt); eatingStep(dt);
   me.drive(dt, { x: P.x, y: P.y, z: P.z, vx, vz, seat: driving && dv.bike ? bikeSeat : riding && riding.v.bike ? rideSeatFor(riding.v) : seat, yaw: camera.rotation.y, swim: swimming, swimY: P.y + EYE - 0.4, eating: !!eating, hug: hug && { ang: hug.ang, e: Math.max(0, Math.min(1, hug.t / .6, (5 - hug.t) / .4)) } });
   const nc = nearVeh(), nr = nearRide(), ns = driving || riding || nc || nr || seat || nearSpot(), sb = $('sitBtn');
   sb.classList.toggle('show', !!ns); sb.classList.toggle('drv', !!driving);   // while driving the exit button moves up under the speed / fuel bar so it does not cover the vehicle

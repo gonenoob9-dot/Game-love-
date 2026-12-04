@@ -76,3 +76,6 @@ Untested in a real browser. Not shared: the walking animation of the player pull
 
 ## Outfit 4 (uniform set 4)
 `models/ny_ny4.glb` and `models/g1_g1_4.glb` are the 4th wardrobe outfit of Ny Ny and G1 G1. The originals (9–12 MB, three 4096x4096 textures each) were converted to the same format as outfit 3 (one 1536x1536 base-colour texture, ~1.4 MB each, material set to metallic 0 / roughness 0.8, double sided; the normal and metal-rough maps were dropped). The server accepts outfits 0..3 (`MAX_OUTFIT`).
+
+## South road + family park (phase 3s)
+The cross road beside the car & moto shop (x -136) no longer dead-ends at z -100: it runs south to a park gate at z -204 (bollards stop vehicles, people pass). The park (x -184..-88, z -204..-252) has a promenade, a fountain, a pond, a playground (swings, slide, seesaw, sandbox), a gazebo, picnic tables, benches, flower beds, lamps, trees, a hedge, and a slowly turning ferris wheel (decoration, not rideable). Benches, gazebo seats and picnic seats are normal sit spots (shared seat ids, so all players need the same version). World limits: the game clamps z to -258 and the server `WORLD.minZ` is -285; the grass ground reaches z -290. Untested in a real browser; the swing / fountain / wheel animations only run on each player's screen (not synchronised, purely visual).
