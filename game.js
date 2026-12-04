@@ -1059,7 +1059,8 @@ function sitDown(s) {
 }
 function standUp() {
   const s = seat; seat = null; s.taken = null;
-  Object.assign(P, { x: s.ex, z: s.ez, y: s.by, vy: 0, on: true }); eyeY = s.by + EYE; vx = vz = 0;
+  const gy = s.swing ? 0 : s.by;   // a swing's seat is off the ground: stand on the grass in front of it
+  Object.assign(P, { x: s.ex, z: s.ez, y: gy, vy: 0, on: true }); eyeY = gy + EYE; vx = vz = 0;
   camera.rotation.x = 0; camera.position.set(P.x, eyeY, P.z); $('sleepFade').classList.remove('show');
 }
 let riding = null;   // passenger on a vehicle another player drives: { v, h }
@@ -1924,7 +1925,18 @@ const parkAnims = []; let parkT = 0; function parkStep(dt) { parkT += dt; for (c
       for (const o of [-0.32, 0.32]) { const r = new THREE.Mesh(G, mt(0xb8bcc4)); r.scale.set(0.03, 2.1, 0.03); r.position.set(o, -1.05, 0); g.add(r); }   // chains
       const seat = new THREE.Mesh(G, mt(RED)); seat.scale.set(0.8, 0.07, 0.34); seat.position.set(0, -2.12, 0); seat.castShadow = true; g.add(seat); swings.push(g);
     }
-    parkAnims.push((dt, t) => swings.forEach((g, i) => { g.rotation.x = Math.sin(t * 1.5 + i * 1.1) * 0.3; }));
+    // rideable: each swing is a sit spot whose position follows the swing (the seat code and the remote avatars read spot.x / z / by every frame).
+    // The motion is a function of the wall clock, so every player's screen swings in step; it builds up while somebody sits on it and dies away afterwards.
+    const SWL = 2.12, swingSpots = [];
+    swings.forEach((g, i) => { sitSpot(g.position.x, SZ, TOPY - SWL + 0.035 - 0.45, 0, g.position.x, SZ - 1.8, null); const sp = spots[spots.length - 1]; sp.swing = { g, amp: 0, ph: i * 0.9 }; swingSpots.push(sp); });
+    parkAnims.push(dt => {
+      const now = Date.now() / 1000;
+      for (const sp of swingSpots) {
+        const w = sp.swing, target = sp.taken ? 0.62 : 0; w.amp += (target - w.amp) * Math.min(1, dt * (target > w.amp ? 0.9 : 0.35));
+        const a = w.amp * Math.sin(now * 1.75 + w.ph); w.g.rotation.x = a;
+        sp.x = sp.px; sp.z = SZ - SWL * Math.sin(a); sp.by = TOPY - SWL * Math.cos(a) + 0.035 - 0.45; sp.y = sp.by + 0.45;
+      }
+    });
     // slide: ladder tower + slope
     box(-158, 0, -222, 1.6, 0.15, 1.6, YEL, false); for (const sx of [-1, 1]) for (const sz of [-1, 1]) box(-158 + sx * 0.7, 0, -222 + sz * 0.7, 0.12, 2.4, 0.12, RED, false);
     box(-158, 2.4, -222, 1.8, 0.12, 1.8, YEL, false); blk(-158, -222, 1.7, 1.7, 0, 2.4);
