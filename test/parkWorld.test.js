@@ -8,4 +8,7 @@ assert.ok(validateState({ ...good, z: -257 }).ok, 'the far hedge is accepted');
 assert.strictEqual(validateState({ ...good, z: -300 }).ok, false, 'far outside the world is still refused');
 assert.ok(WORLD.minZ <= -258, 'the validator covers the game clamp');
 assert.ok(validateCart({ act: 'pose', x: -140, z: -240, r: 0 }).ok, 'the hand cart can be pulled to the park');
-console.log('parkWorld: 5/5 tests run');
+// a rider high up on the ferris wheel (cabin top ~14.7 m) with a high seat index is accepted
+const up = validateState({ ...good, x: -94, y: 14.7, z: -240, anim: 'sit', seat: 120 });
+assert.ok(up.ok && up.state.seat === 120 && up.state.y === 14.7, 'a ferris-wheel rider high in the air keeps his seat index');
+console.log('parkWorld: 6/6 tests run');

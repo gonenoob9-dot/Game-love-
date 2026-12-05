@@ -1048,7 +1048,7 @@ bedSpot(3.3, -3.5, 0, 1, 'GBED'); bedSpot(3.3, -3.5, U, 1, 'B3'); bedSpot(-8.7, 
 let seat = null;
 const nearSpot = () => {
   let best = null, bd = 1e9;
-  for (const s of spots) { if (s.taken || Math.abs(P.y - s.by) > .8) continue; const d = Math.hypot(P.x - s.px, P.z - s.pz); if (d < s.r && d < bd) { best = s; bd = d; } }
+  for (const s of spots) { if (s.taken || Math.abs(P.y - s.by) > (s.vy || .8)) continue; const d = Math.hypot(P.x - s.px, P.z - s.pz); if (d < s.r && d < bd) { best = s; bd = d; } }
   return best;
 };
 function sitDown(s) {
@@ -1059,7 +1059,7 @@ function sitDown(s) {
 }
 function standUp() {
   const s = seat; seat = null; s.taken = null;
-  const gy = s.swing ? 0 : s.by;   // a swing's seat is off the ground: stand on the grass in front of it
+  const gy = (s.swing || s.wheel) ? 0 : s.by;   // a swing's seat is off the ground: stand on the grass in front of it
   Object.assign(P, { x: s.ex, z: s.ez, y: gy, vy: 0, on: true }); eyeY = gy + EYE; vx = vz = 0;
   camera.rotation.x = 0; camera.position.set(P.x, eyeY, P.z); $('sleepFade').classList.remove('show');
 }
@@ -1079,9 +1079,11 @@ function rideStep() {
   if (v.bike) { const s = rideSeatFor(v); P.x = s.x; P.z = s.z; camera.position.set(s.x - (tps ? 0 : sn * 0.3), 1.5 + (v.seatBy ? v.seatBy - 0.28 : 0) - (v.sport ? 0.15 : 0), s.z - (tps ? 0 : cs * 0.3)); }
   else { P.x = v.x - cs * 0.4 + sn * 0.1; P.z = v.z + sn * 0.4 + cs * 0.1; camera.position.set(P.x, tps ? 1.6 + (v.eyeH ? 0.6 : 0) : (v.eyeH || 1.15), P.z); }
 }
-const toggleSeat = () => { if (hug) return; if (riding) exitRide(); else if (driving) exitCar(); else if (!nearVeh() && nearRide()) startRide(nearRide()); else if (seat) standUp(); else if (nearVeh()) enterCar(nearVeh()); else { const s = nearSpot(); if (s) sitDown(s); } };
+const toggleSeat = () => { if (hug) return; if (riding) exitRide(); else if (driving) exitCar(); else if (!nearVeh() && nearRide()) startRide(nearRide()); else if (seat) { if (canStand(seat)) standUp(); else wheelHint(); } else if (nearVeh()) enterCar(nearVeh()); else { const s = nearSpot(); if (s) sitDown(s); } };
+const canStand = s => !s.wheel || s.by < 1.5;   // ferris wheel: only get off when the cabin is near the ground
+let wheelHintT = 0; const wheelHint = () => { const n = performance.now(); if (n - wheelHintT > 2500) { wheelHintT = n; toast('🎡 រង់ចាំកាប៊ីនចុះមកជិតដី សឹមចុះបាន'); } };
 function seatStep(dt) {
-  if (keys.KeyW || keys.KeyS || keys.KeyA || keys.KeyD || jumpReq || Math.hypot(joy.x, joy.y) > .5) { jumpReq = false; standUp(); return; }
+  if (keys.KeyW || keys.KeyS || keys.KeyA || keys.KeyD || jumpReq || Math.hypot(joy.x, joy.y) > .5) { jumpReq = false; if (canStand(seat)) { standUp(); return; } wheelHint(); }
   P.x = seat.x; P.z = seat.z; P.y = seat.by;
   eyeY += (seat.y + seat.eye - eyeY) * (1 - Math.exp(-dt * 6));
   camera.position.set(P.x, eyeY + (seat.type === 'sleep' ? Math.sin(performance.now() / 1500) * .012 : 0), P.z);
@@ -1962,20 +1964,41 @@ const parkAnims = []; let parkT = 0; function parkStep(dt) { parkT += dt; for (c
     box(tx, 0.75, tz, 2.0, 0.1, 1.0, 0x9c6b3a, true); box(tx, 0, tz, 0.2, 0.75, 0.9, 0x6b4a2f, false);
     for (const sz of [-1, 1]) { box(tx, 0.42, tz + sz * 0.9, 2.0, 0.08, 0.35, 0x8a5a2b, false); for (const o of [-0.5, 0.5]) sitSpot(tx + o, tz + sz * 0.9, 0, sz > 0 ? 0 : Math.PI, tx + o, tz + sz * 1.9, null); }
   }
-  // ---- ferris wheel (far east) at (-94, -240): looks from the promenade, turns slowly (for show) ----
+  // ---- ferris wheel (far east) at (-94, -240): 8 open cabins (2 seats each, low walls so the riders show), turning slowly.
+  // The angle is a function of the wall clock, so every player sees the same wheel; each seat is a sit spot that follows its cabin (like the swings). ----
   {
-    const WX = -94, WZ = -240, WY = 8.8, R = 7.2, root = new THREE.Group(); root.position.set(WX, WY, WZ); root.rotation.y = Math.PI / 2; scene.add(root);
+    const WX = -94, WZ = -240, WY = 9.9, R = 7.2, OM = 0.09, CF = -2.4, root = new THREE.Group(); root.position.set(WX, WY, WZ); root.rotation.y = Math.PI / 2; scene.add(root);
     const wheel = new THREE.Group(); root.add(wheel);
     const add = (geo, mat, x, y, z, rz = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.z = rz; m.castShadow = true; return m; };
-    for (const zz of [-0.7, 0.7]) { const rim = add(new THREE.TorusGeometry(R, 0.13, 8, 48), M(0xf8f9fa, 0.5), 0, 0, zz); wheel.add(rim); }
+    for (const zz of [-1.0, 1.0]) { const rim = add(new THREE.TorusGeometry(R, 0.13, 8, 48), M(0xf8f9fa, 0.5), 0, 0, zz); wheel.add(rim); }
     for (let k = 0; k < 6; k++) wheel.add(add(new THREE.BoxGeometry(R * 2, 0.1, 0.1), M(0xe9ecef, 0.6), 0, 0, 0, k * Math.PI / 6));
-    wheel.add(add(new THREE.CylinderGeometry(0.5, 0.5, 1.8, 16), M(0xd62828, 0.6), 0, 0, 0)); wheel.children[wheel.children.length - 1].rotation.x = Math.PI / 2;
-    const cabCols = [0xe63946, 0xffd43b, 0x2563eb, 0x2f9e44, 0xff8c42, 0xc77dff, 0x06b6d4, 0xff6b9d], cabs = [];
-    for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4, hang = new THREE.Group(); hang.position.set(Math.cos(a) * R, Math.sin(a) * R, 0); const cab = new THREE.Mesh(G, mt(cabCols[k])); cab.scale.set(1.3, 1.0, 1.4); cab.position.y = -0.8; cab.castShadow = true; hang.add(cab); const roofc = new THREE.Mesh(G, mt(0xffffff)); roofc.scale.set(1.5, 0.12, 1.6); roofc.position.y = -0.22; hang.add(roofc); wheel.add(hang); cabs.push(hang); }
-    for (const zz of [-1.1, 1.1]) for (const s of [-1, 1]) { const leg = add(new THREE.BoxGeometry(0.3, 9.9, 0.3), M(0x1d3557, 0.6), s * 2.4, -WY / 2 + 0.05, zz, -s * 0.27); root.add(leg); }
-    for (const zz of [-1.1, 1.1]) for (const s of [-1, 1]) blk(WX + zz, WZ + s * 4.4, 0.7, 0.7, 0, 9);
+    wheel.add(add(new THREE.CylinderGeometry(0.5, 0.5, 2.4, 16), M(0xd62828, 0.6), 0, 0, 0)); wheel.children[wheel.children.length - 1].rotation.x = Math.PI / 2;
+    const cabCols = [0xe63946, 0xffd43b, 0x2563eb, 0x2f9e44, 0xff8c42, 0xc77dff, 0x06b6d4, 0xff6b9d], cabs = [], seatsW = [];
+    const part = (g, c, sx, sy, sz, x, y, z, shadow) => { const m = new THREE.Mesh(G, mt(c)); m.scale.set(sx, sy, sz); m.position.set(x, y, z); m.castShadow = !!shadow; g.add(m); return m; };
+    for (let k = 0; k < 8; k++) {
+      const a = k * Math.PI / 4, hang = new THREE.Group(); hang.position.set(Math.cos(a) * R, Math.sin(a) * R, 0); const col = cabCols[k];
+      part(hang, 0x333b45, 0.1, 0.4, 0.1, 0, -0.15, 0);                                   // hanger
+      part(hang, col, 2.9, 0.1, 1.7, 0, -0.3, 0, true); part(hang, 0xffffff, 2.5, 0.05, 1.3, 0, -0.23, 0);   // roof
+      for (const px of [-1.3, 1.3]) for (const pz of [-0.78, 0.78]) part(hang, 0xdddddd, 0.05, 1.55, 0.05, px, CF + 0.55 + 0.775, pz);   // roof posts
+      part(hang, 0x4a4f57, 2.6, 0.1, 1.6, 0, CF - 0.05, 0, true);                         // floor
+      for (const pz of [-0.78, 0.78]) part(hang, col, 2.6, 0.55, 0.06, 0, CF + 0.275, pz);   // low side walls (riders show above them)
+      for (const px of [-1.27, 1.27]) part(hang, col, 0.06, 0.55, 1.6, px, CF + 0.275, 0);
+      part(hang, 0x2b2d33, 2.2, 0.44, 0.5, 0, CF + 0.22, 0.3); part(hang, 0x2b2d33, 2.2, 0.5, 0.1, 0, CF + 0.7, 0.62);   // bench + backrest
+      wheel.add(hang); cabs.push(hang);
+      for (const lx of [-0.55, 0.55]) { sitSpot(WX + 0.3, WZ, CF, Math.PI / 2, WX - 2.6, WZ, null); const sp = spots[spots.length - 1]; sp.wheel = { k, lx }; sp.r = 2.4; sp.vy = 1.3; seatsW.push(sp); }
+    }
+    for (const zz of [-1.3, 1.3]) for (const s of [-1, 1]) { const leg = add(new THREE.BoxGeometry(0.3, 10.3, 0.3), M(0x1d3557, 0.6), s * 2.4, -WY / 2 + 0.05, zz, -s * 0.27); root.add(leg); }
+    for (const zz of [-1.3, 1.3]) for (const s of [-1, 1]) blk(WX + zz, WZ + s * 4.4, 0.7, 0.7, 0, 10);
     box(WX, 0, WZ, 5, 0.12, 12, 0xcfc8bb, false, false);
-    parkAnims.push((dt, t) => { wheel.rotation.z = t * 0.12; for (const c of cabs) c.rotation.z = -wheel.rotation.z; });
+    parkAnims.push(() => {
+      const rot = (Date.now() / 1000 * OM) % (Math.PI * 2);
+      wheel.rotation.z = rot; for (const c of cabs) c.rotation.z = -rot;
+      for (const sp of seatsW) {
+        const th = sp.wheel.k * Math.PI / 4 + rot, cx = Math.cos(th) * R, cy = Math.sin(th) * R;
+        sp.px = sp.x = WX + 0.3; sp.pz = sp.z = WZ - (cx + sp.wheel.lx);
+        sp.by = WY + cy + CF + 0.03; sp.y = sp.by + 0.45; sp.ex = WX - 2.6; sp.ez = Math.max(WZ - 3, Math.min(WZ + 3, sp.z));
+      }
+    });
   }
   // ---- trees: ring around the lawns ----
   [[-178, -210], [-178, -232], [-178, -248], [-150, -248], [-122, -250], [-92, -250], [-92, -232], [-120, -206], [-150, -206], [-186, -222], [-170, -206], [-100, -206], [-130, -250], [-148, -232], [-124, -232], [-84, -222]].forEach(([x, z], i) => tree(x, z, 1 + (i % 4) * 0.12));
