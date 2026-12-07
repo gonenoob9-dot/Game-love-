@@ -455,10 +455,11 @@ export function createCharacter({ THREE, scene, doors, cols, player, FL, STEP, k
       bikeTilt = 1.15 * q; head.rotation.x = .3 * q; lift = .14; off = hipH + .5;
       armL.rotation.x = armR.rotation.x = -.75; armL.userData.el.rotation.x = armR.userData.el.rotation.x = -2.1; armL.rotation.y = .45; armR.rotation.y = -.45; bikeGrip = true;
     } else if (k === 'squat') {   // bodyweight squat: hips down and back, knees bend, back leans, arms reach forward for balance
-      const e = matRep('squat', Date.now() / 1000), al = 1.3 * e, ga = .8 * e;   // shins lean forward nearly as far as the thighs drop: the hips stay close above the feet (no 'sitting on a chair')
+      const e = matRep('squat', Date.now() / 1000), al = 1.5 * e, ga = .9 * e;   // shins lean forward nearly as far as the thighs drop: the hips stay close above the feet (no 'sitting on a chair')
       legs.forEach(l => l.rotation.x = -al); shins.forEach(x => x.rotation.x = al - ga);
       body.position.y = (hipH - .05) / 2 * (Math.cos(al) + Math.cos(ga)) + .05 - hipH;
-      bikeTilt = .8 * e; bikeAbd = .1 * e; head.rotation.x = -.35 * e; armL.rotation.x = armR.rotation.x = -1.45 * e; bikeGrip = true;
+      bikeTilt = .8 * e; bikeAbd = .1 * e; head.rotation.x = -.35 * e; bikeGrip = true;
+      armL.rotation.x = armR.rotation.x = -.15 * e; armL.userData.el.rotation.x = armR.userData.el.rotation.x = -1.45 * e; armL.rotation.y = .3 * e; armR.rotation.y = -.3 * e;   // hands clasped at the chest, like the reference video
     } else if (k === 'pull') {    // hanging from the bar, pulling up
       const u = (Math.sin(t * 1.6) + 1) / 2;
       armL.rotation.x = armR.rotation.x = -2.95; armL.userData.el.rotation.x = armR.userData.el.rotation.x = -1.7 * u; bikeGrip = true;
