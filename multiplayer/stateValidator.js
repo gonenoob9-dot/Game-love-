@@ -7,7 +7,7 @@
 const WORLD = { minX: -260, maxX: 200, minZ: -285, maxZ: 150, minY: -10, maxY: 60 };   // game clamps to x -230..175, z -258..125; margin on top
 const ANIMS = Object.freeze(['idle', 'walk', 'run', 'jump', 'swim', 'sit', 'drive', 'ride', 'hug']);
 const CHARS = Object.freeze(['girl', 'boy']);
-const MAX_OUTFIT = 3;   // outfits 0..3 (the wardrobe has four uniforms per character)
+const MAX_OUTFIT = 4;   // outfits 0..4 (the wardrobe has five uniforms per character)
 const MAX_SPEED = 70;   // m/s — faster than this between two updates is treated as a teleport (character switch etc.): clients snap instead of gliding
 
 const isNum = v => typeof v === 'number' && Number.isFinite(v);
