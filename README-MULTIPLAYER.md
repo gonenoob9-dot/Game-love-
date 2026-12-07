@@ -88,3 +88,5 @@ The park's ferris wheel has 8 open cabins (low walls, roof on posts) with 2 seat
 `models/ny_ny5.glb` and `models/g1_g1_5.glb` are the 5th wardrobe outfit (same conversion as outfit 4, ~1.6 MB each). The server now accepts outfits 0..4 (`MAX_OUTFIT = 4`).
 
 `models/ny_ny6.glb` and `models/g1_g1_6.glb` are the 6th wardrobe outfit (same conversion, ~1.3 MB each). The server accepts outfits 0..5 (`MAX_OUTFIT = 5`).
+
+`models/ny_ny7.glb` is the 7th outfit of Ny Ny (G1 G1 has 6). The server accepts outfits 0..6 (`MAX_OUTFIT = 6`); a character without that outfit simply shows its first one.
