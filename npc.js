@@ -337,7 +337,10 @@ export function createCharacter({ THREE, scene, doors, cols, player, FL, STEP, k
 
   /* ---- sit / sleep actions ---- */
   const drop = hipH - (rig ? .54 : .47), legs = [legL, legR], shins = [legL.userData.shin, legR.userData.shin];
+  let gymK = null, gymObjs = [];   // gym station: what the hands / the barbell hold right now
+  function gymHide() { for (const o of gymObjs) o.removeFromParent(); gymObjs = []; gymK = null; }
   function resetPose() {
+    if (gymK) gymHide();
     body.position.y = 0; g.rotation.x = 0; legs.forEach(l => l.rotation.x = 0); shins.forEach(s => s.rotation.x = 0);
     armL.rotation.x = armR.rotation.x = 0; armL.userData.el.rotation.x = armR.userData.el.rotation.x = 0; armL.rotation.z = armZ0[0]; armR.rotation.z = armZ0[1]; armL.rotation.y = armR.rotation.y = 0;
     body.rotation.x = 0; head.rotation.z = 0; head.rotation.x = 0; sf = 0; bikeGrip = false; bikeTilt = 0; bikeAbd = 0;
@@ -357,6 +360,55 @@ export function createCharacter({ THREE, scene, doors, cols, player, FL, STEP, k
     if (s.type === 'sleep') { g.rotation.x = -Math.PI / 2 * e; return; } // lie on back
     body.position.y = -drop * e; legs.forEach(l => l.rotation.x = -1.5 * e); shins.forEach(s => s.rotation.x = 1.5 * e);
     armL.rotation.x = armR.rotation.x = -.4 * e;
+  }
+  /* ---- gym stations (fitness club): treadmill run, spin bike, dumbbell curls, barbell press, punching bag, pull-ups ----
+     A station is a seat-like spot { type:'gym', gk:'run'|'bike'|'curl'|'press'|'punch'|'pull' }, so the normal seat sync shows it to everybody. */
+  function gymShow(k) {
+    if (gymK === k) return; gymHide(); gymK = k;
+    const hand = i => rig ? rig.anchors[i] : (i ? armR : armL).userData.el, ph = rig ? [0, -.09, .05] : [0, -.56, .07];
+    const along = (geo, m, x = 0) => { const o = new THREE.Mesh(geo, m); o.rotation.z = Math.PI / 2; o.position.x = x; return o; };
+    if (k === 'curl') for (let i = 0; i < 2; i++) {
+      const d = new THREE.Group(); d.add(along(new THREE.CylinderGeometry(.014, .014, .16, 8), mat(0xcfd4d8, .3)), along(new THREE.CylinderGeometry(.05, .05, .03, 12), mat(0x111114, .5), -.07), along(new THREE.CylinderGeometry(.05, .05, .03, 12), mat(0x111114, .5), .07));
+      d.position.set(ph[0], ph[1], ph[2]); hand(i).add(d); gymObjs.push(d);
+    } else if (k === 'punch') for (let i = 0; i < 2; i++) {
+      const gl = new THREE.Mesh(new THREE.BoxGeometry(.11, .12, .14), mat(0xd62828, .5)); gl.position.set(ph[0], ph[1] - .02, ph[2]); hand(i).add(gl); gymObjs.push(gl);
+    } else if (k === 'press') {
+      const b = new THREE.Group(); b.add(along(new THREE.CylinderGeometry(.013, .013, 1.9, 8), mat(0xcfd4d8, .3)));
+      for (const x of [-.72, -.78, .72, .78]) b.add(along(new THREE.CylinderGeometry(.17, .17, .045, 14), mat(0x111114, .5), x));
+      b.position.set(0, 1.3, .2); g.add(b); gymObjs.push(b);
+    }
+  }
+  function gymPose(dt, s) {
+    const k = s.gk; gymShow(k);
+    legs.forEach(l => l.rotation.x = 0); shins.forEach(x => x.rotation.x = 0); armL.rotation.x = armR.rotation.x = 0; armL.userData.el.rotation.x = armR.userData.el.rotation.x = 0;
+    body.rotation.x = 0; body.position.y = 0; head.rotation.x = 0; head.rotation.y = 0; bikeGrip = false; bikeTilt = 0; bikeAbd = 0; sf = 0;
+    let lift = 0;
+    if (k === 'run') {            // running in place on the belt
+      sf = 1; phase += dt * 12; const sw = Math.sin(phase) * .85;
+      legL.rotation.x = sw; legR.rotation.x = -sw; armL.rotation.x = -sw * .8; armR.rotation.x = sw * .8; body.position.y = Math.abs(Math.cos(phase)) * .035;
+    } else if (k === 'bike') {    // seated, pedalling, hands on the handlebar
+      body.position.y = -drop; const p = t * 7;
+      for (let i = 0; i < 2; i++) { legs[i].rotation.x = -1.15 + Math.sin(p + i * Math.PI) * .45; shins[i].rotation.x = 1.3 - Math.cos(p + i * Math.PI) * .6; }
+      armL.rotation.x = armR.rotation.x = -1.25; armL.userData.el.rotation.x = armR.userData.el.rotation.x = -.5; body.rotation.x = .15; bikeGrip = true; bikeTilt = .25;
+    } else if (k === 'curl') {    // alternating dumbbell curls
+      const p = t * 2.6;
+      for (let i = 0; i < 2; i++) { const a = i ? armR : armL; a.rotation.x = -.12; a.userData.el.rotation.x = -(.2 + 1.75 * (Math.sin(p + i * Math.PI) + 1) / 2); }
+      bikeGrip = true; head.rotation.x = .05;
+    } else if (k === 'press') {   // barbell overhead press
+      const u = (Math.sin(t * 2) + 1) / 2;
+      armL.rotation.x = armR.rotation.x = -(.55 + 2.35 * u); armL.userData.el.rotation.x = armR.userData.el.rotation.x = -1.9 * (1 - u); bikeGrip = true; body.rotation.x = -.05 * u;
+      const bar = gymObjs[0]; if (bar) bar.position.set(0, 1.28 + .72 * u, .22);
+    } else if (k === 'punch') {   // jab - cross at the bag
+      const p = t * 5.5, jl = Math.max(0, Math.sin(p)), jr = Math.max(0, -Math.sin(p));
+      armL.rotation.x = -.9 - .65 * jl; armL.userData.el.rotation.x = -1.55 + 1.45 * jl;
+      armR.rotation.x = -.9 - .65 * jr; armR.userData.el.rotation.x = -1.55 + 1.45 * jr;
+      legL.rotation.x = .25; legR.rotation.x = -.25; body.position.y = -Math.abs(Math.sin(p * 2)) * .03; bikeGrip = true;
+    } else if (k === 'pull') {    // hanging from the bar, pulling up
+      const u = (Math.sin(t * 1.6) + 1) / 2;
+      armL.rotation.x = armR.rotation.x = -2.95; armL.userData.el.rotation.x = armR.userData.el.rotation.x = -1.7 * u; bikeGrip = true;
+      legL.rotation.x = .12 + Math.sin(t * 1.6) * .08; legR.rotation.x = .12 + Math.sin(t * 1.6) * .08; shins.forEach(x => x.rotation.x = .5); lift = .5 * u;
+    }
+    g.position.y = s.by + lift;
   }
   function leave() {
     const s = act; resetPose(); pos.x = s.ex; pos.z = s.ez; pos.y = s.by; cur = s.node; s.taken = null; act = null;
@@ -394,9 +446,11 @@ export function createCharacter({ THREE, scene, doors, cols, player, FL, STEP, k
       g.position.set(sleep ? s.px - s.hd * .8 : s.x, sleep ? s.y + .17 : s.by, sleep ? s.pz : s.z);
       const fa = sleep ? -s.hd * Math.PI / 2 : s.yaw + Math.PI;
       let df = fa - ang; df = Math.atan2(Math.sin(df), Math.cos(df)); ang += df * Math.min(1, dt * 10);
+      if (s.type === 'gym') gymPose(dt, s); else {
       pose(1, s); head.rotation.y = 0;
       if (s.pc) typing();
       if (s.bike) { if (s.dream) dreamRide(); else if (s.sport) sportRide(); else { armL.rotation.x = armR.rotation.x = -1.2; body.rotation.x = .12; } }   // hands on the handlebar
+      }
       if (d.eating) { const bite = Math.max(0, Math.sin(t * 3.2)); if (rig) mouth(bite); else armR.rotation.x = -1.3 - bite * .9; head.rotation.x = bite * .15; }   // spoon to the mouth
     } else if (d.swim) {                                  // swimming: lie flat on the water and paddle
       const sp = Math.hypot(d.vx, d.vz); sf += ((sp > .3 ? 1 : .35) - sf) * Math.min(1, dt * 6); phase += sf * dt * 6;
@@ -440,7 +494,7 @@ export function createCharacter({ THREE, scene, doors, cols, player, FL, STEP, k
   function drive(dt, d) {
     if (rig && state === 'player') rigNeutral();
     driveBody(dt, d);
-    if (rig && state === 'player') { const sp = Math.hypot(d.vx, d.vz); runT = !d.swim && !d.seat && !d.hug && sp > 4.6 ? Math.min(1, (sp - 4.6) / 1.9) : 0; rigApply(dt); }
+    if (rig && state === 'player') { const sp = Math.hypot(d.vx, d.vz); runT = d.seat && d.seat.type === 'gym' ? (d.seat.gk === 'run' ? 1 : 0) : !d.swim && !d.seat && !d.hug && sp > 4.6 ? Math.min(1, (sp - 4.6) / 1.9) : 0; rigApply(dt); }
   }
 
   /* ---- coffee cup + clean-up (customers) ---- */

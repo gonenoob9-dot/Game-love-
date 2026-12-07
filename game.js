@@ -1056,6 +1056,7 @@ function sitDown(s) {
   camera.rotation.set(s.type === 'sleep' ? 1.0 : 0, s.yaw, 0);
   $('sleepFade').classList.toggle('show', s.type === 'sleep');
   if (s.type === 'sit') startEating(s);                              // food on the table? start eating
+  if (s.type === 'gym') toast(({ run: '🏃 កំពុងរត់លើម៉ាស៊ីន', bike: '🚴 កំពុងជិះកង់ហាត់', curl: '💪 លើកដុំដែក', press: '🏋️ លើកបារដែក', punch: '🥊 វាយបាវខ្សាច់', pull: '🧗 ទាញខ្លួនលើរបារ' })[s.gk] + ' — រុញ joystick ឬលោត ដើម្បីឈប់');
 }
 function standUp() {
   const s = seat; seat = null; s.taken = null;
@@ -2111,11 +2112,13 @@ const parkAnims = []; let parkT = 0; function parkStep(dt) { parkT += dt; for (c
   for (let x = -160; x <= -112; x += 6) if (Math.abs(x - RX) > 4) box(x, 0.03, 213, 0.1, 0.01, 4, WHITE, false, false);   // parking lines
 
   // ---- building: glass front + door on the road side (-z), mirrors on the back wall ----
-  const BX0 = -158, BX1 = -114, BZ0 = 226, BZ1 = 244, GW = M(0xdfe3ea, 0.8), FLR = 0x2b2f36;
+  const BX0 = -158, BX1 = -114, BZ0 = 226, BZ1 = 244, GW = new THREE.MeshStandardMaterial({ color: 0xdfe3ea, roughness: 0.8, emissive: 0x7b8494, emissiveIntensity: 0.55 }), FLR = new THREE.MeshBasicMaterial({ color: 0x5b6270 });
   wall('x', BZ0, BX0, BX1, [win(-151, 8, 0.1, 2.7), win(-142, 8, 0.1, 2.7), dr(RX, 1.8), win(-130, 8, 0.1, 2.7), win(-121, 8, 0.1, 2.7)], 0, GW);
   wall('x', BZ1, BX0, BX1, [], 0, GW);
   wall('z', BX0, BZ0, BZ1, [win(235, 6, 0.9, 2.3)], 0, GW); wall('z', BX1, BZ0, BZ1, [win(235, 6, 0.9, 2.3)], 0, GW);
   box(RX, 3.0, 235, 46, 0.3, 20, M(0x1f2937, 0.6), false, false);                                         // roof
+  box(RX, 2.96, 235, 43.6, 0.02, 17.6, new THREE.MeshBasicMaterial({ color: 0xe5e7eb }), false, false);   // bright ceiling (unlit, so the room is not dark)
+  for (const lx of [-150, -136, -122]) for (const lz of [230, 240]) box(lx, 2.93, lz, 6, 0.03, 0.4, new THREE.MeshBasicMaterial({ color: 0xffffff }), false, false);   // light strips
   box(RX, 0, 235, 43.6, 0.04, 17.6, FLR, false, false);                                                   // rubber floor
   board(RX, 3.3, BZ0 - 0.12, 22, 2.2, labelTex([['FITNESS CLUB', 92, 62], ['ក្លឹបហាត់ប្រាណ', 56, 132]], 768, 192, '#111827', '#a3e635'));
   board(-157.8, 1.5, 235, 8, 1.6, labelTex([['NO PAIN', 70, 50], ['NO GAIN 💪', 70, 120]], 512, 160, '#7f1d1d', '#ffffff')).rotation.y = -Math.PI / 2;
@@ -2126,21 +2129,32 @@ const parkAnims = []; let parkT = 0; function parkStep(dt) { parkT += dt; for (c
   box(-151, 0, 229.5, 5, 1.1, 1.0, 0x6b4f3a); box(-151, 1.1, 229.5, 5.2, 0.06, 1.2, 0xe8e1d4, false, false);
   [[-139.5, 0xe63946], [-136, 0x2563eb], [-132.5, 0x2f9e44]].forEach(([x, c]) => box(x, 0.04, 230.5, 1.0, 0.02, 2.0, c, false, false));
 
-  // ---- spin bikes (the flywheels turn) + treadmills ----
-  const wheels = [];
+  // ---- gym stations: each is a seat-like spot { type:'gym', gk } so the normal seat sync shows who is using what ----
+  const gymSpot = (gk, x, z, by, yaw, exX, exZ, sitting) => { spots.push({ type: 'gym', gk, px: x, pz: z, x, z, y: sitting ? by + 0.45 : by, by, eye: sitting ? 0.72 : EYE, yaw, ex: exX, ez: exZ, r: 1.3, node: null, taken: null }); return spots[spots.length - 1]; };
+  // ---- spin bikes (the flywheels turn while somebody pedals) + treadmills (the belt moves while somebody runs) ----
+  const wheels = [], bikeSp = [];
   for (const x of [-155, -152, -149, -146]) {
-    box(x, 0, 233.5, 0.5, 0.1, 1.1, 0x1f2937, true, false); box(x, 0.1, 233.9, 0.1, 0.9, 0.1, 0xdc2626, false, false);                 // base + post
-    box(x, 0.95, 233.9, 0.35, 0.08, 0.5, DARK, false, false); box(x, 1.15, 233.0, 0.5, 0.06, 0.08, METAL, false, false);                // seat + handlebar
+    box(x, 0, 233.5, 0.5, 0.1, 1.1, 0x374151, true, false); box(x, 0.1, 233.9, 0.1, 0.65, 0.1, 0xdc2626, false, false);                 // base + post
+    box(x, 0.75, 233.9, 0.35, 0.08, 0.5, DARK, false, false); box(x, 1.0, 233.0, 0.5, 0.06, 0.08, METAL, false, false);                 // seat + handlebar
+    box(x, 0.1, 233.45, 0.08, 0.9, 0.08, 0xdc2626, false, false);                                                                         // handlebar post
     const g = new THREE.Group(); g.position.set(x, 0.38, 233.1); scene.add(g);
     const w = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.06, 14), M(0xff3b3b, 0.5)); w.rotation.z = Math.PI / 2; g.add(w);
     const mk = new THREE.Mesh(G, mt(0xffffff)); mk.scale.set(0.08, 0.1, 0.1); mk.position.set(0.04, 0.22, 0); g.add(mk); wheels.push(g);
+    bikeSp.push(gymSpot('bike', x, 233.95, 0.38, 0, x, 235.3, true));
   }
-  parkAnims.push(dt => { for (const g of wheels) g.rotation.x += dt * 7; });
+  const belts = [];
   for (const x of [-155, -152, -149, -146]) {
-    box(x, 0, 240, 0.85, 0.18, 1.9, 0x1f2937, true, false); box(x, 0.18, 240, 0.65, 0.02, 1.6, 0x0b0b0b, false, false);
-    box(x, 0.18, 241.1, 0.7, 1.0, 0.1, DARK, false, false); box(x, 1.1, 241.0, 0.65, 0.3, 0.15, 0x3b82f6, false, false);
+    box(x, 0, 240, 0.85, 0.18, 1.9, 0x374151, true, false); box(x, 0.18, 240, 0.65, 0.02, 1.6, 0x1f2937, false, false);
+    box(x, 0.18, 241.1, 0.7, 1.0, 0.1, 0x374151, false, false); box(x, 1.1, 241.0, 0.65, 0.3, 0.15, 0x3b82f6, false, false);
     for (const s of [-1, 1]) box(x + s * 0.42, 0.9, 240.4, 0.05, 0.05, 1.0, METAL, false, false);
+    const st = []; for (let i = 0; i < 4; i++) st.push(box(x, 0.205, 240, 0.55, 0.005, 0.1, 0x9ca3af, false, false));   // belt stripes (they run while somebody is on it)
+    belts.push({ st, sp: gymSpot('run', x, 239.7, 0.2, Math.PI, x, 238.0, false) });
   }
+  parkAnims.push(dt => {
+    for (let i = 0; i < wheels.length; i++) wheels[i].rotation.x += dt * (bikeSp[i].taken ? 12 : 0);
+    const now = Date.now() / 1000;
+    for (const b of belts) { const on = !!b.sp.taken; b.st.forEach((m, i) => { m.visible = on; if (on) m.position.z = 240.8 - ((now * 2.4 + i * 0.4) % 1.6); }); }
+  });
 
   // ---- weight benches (sit on them), barbells and racks ----
   for (const bx of [-141, -131]) {
@@ -2148,18 +2162,28 @@ const parkAnims = []; let parkT = 0; function parkStep(dt) { parkT += dt; for (c
     for (const s of [-0.4, 0.4]) box(bx + s, 0, 238.6, 0.08, 1.3, 0.08, 0xdc2626, false, false);                                       // squat rack posts
     box(bx, 1.3, 238.6, 1.9, 0.05, 0.05, METAL, false, false); for (const s of [-0.85, 0.85]) box(bx + s, 1.3, 238.6, 0.08, 0.4, 0.4, 0x111111, false, false);
     sitSpot(bx, 236.2, 0, 0, bx + 1.2, 236.2, null);
+    box(bx, 0, 241.6, 2.2, 0.06, 2.2, 0x8a5a2b, false, false);                                                                        // lifting platform
+    gymSpot('press', bx, 241.6, 0.06, Math.PI, bx, 239.9, false);
   }
   for (let i = 0; i < 8; i++) for (const r of [0, 1]) box(-115.7 + r * 0.0, 0.8 + r * 0.45, 238.2 + i * 0.6, 0.35, 0.18, 0.22, r ? 0xdc2626 : 0x2563eb, false, false);   // dumbbells on the rack
+  for (const cz of [238.9, 240.9, 242.4]) gymSpot('curl', -116.9, cz, 0.04, -Math.PI / 2, -118.4, cz, false);
   box(-115.5, 0, 240.4, 0.8, 0.8, 5.4, 0x374151); box(-115.5, 0.8, 240.4, 0.8, 0.45, 5.4, 0x374151, false, false);
 
   // ---- boxing ring + punching bags ----
   box(-121, 0, 232.5, 7, 0.3, 7, 0x1d4ed8, false, false); blk(-121, 232.5, 7, 7, 0, 0.3);
   for (const cx of [-124.3, -117.7]) for (const cz of [229.2, 235.8]) box(cx, 0.3, cz, 0.14, 1.4, 0.14, 0xdc2626, false, false);
   for (let r = 0; r < 3; r++) { const y = 0.7 + r * 0.38, c = r === 1 ? 0xffffff : 0xdc2626; box(-121, y, 229.2, 6.6, 0.04, 0.04, c, false, false); box(-121, y, 235.8, 6.6, 0.04, 0.04, c, false, false); box(-124.3, y, 232.5, 0.04, 0.04, 6.6, c, false, false); box(-117.7, y, 232.5, 0.04, 0.04, 6.6, c, false, false); }
-  for (const bx of [-126, -123, -120]) { box(bx, 1.7, 241.5, 0.02, 1.3, 0.02, METAL, false, false); const bag = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 1.1, 12), M(0xb91c1c, 0.8)); bag.position.set(bx, 1.0, 241.5); bag.castShadow = true; scene.add(bag); }
+  const bags = [];
+  for (const bx of [-126, -123, -120]) {
+    box(bx, 1.7, 241.5, 0.02, 0.2, 0.02, METAL, false, false);
+    const pv = new THREE.Group(); pv.position.set(bx, 1.65, 241.5); scene.add(pv);
+    const bag = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 1.1, 12), M(0xb91c1c, 0.8)); bag.position.y = -0.7; bag.castShadow = true; pv.add(bag);
+    bags.push({ pv, sp: gymSpot('punch', bx, 240.4, 0.04, Math.PI, bx, 238.9, false), amp: 0 });
+  }
+  parkAnims.push(dt => { const now = Date.now() / 1000; for (const b of bags) { b.amp += ((b.sp.taken ? 0.2 : 0) - b.amp) * Math.min(1, dt * 3); b.pv.rotation.x = b.amp * Math.sin(now * 11); } });   // the bag sways while somebody punches it
 
   // ---- outdoor workout corner on the forecourt: pull-up bars + two benches ----
-  for (const px of [-163, -159]) { for (const s of [-1, 1]) box(px + s * 1.2, 0, 215, 0.12, 2.4, 0.12, 0x1d3557); box(px, 2.3, 215, 2.5, 0.07, 0.07, METAL, false, false); box(px, 1.6, 215, 2.5, 0.06, 0.06, METAL, false, false); }
+  for (const px of [-163, -159]) { for (const s of [-1, 1]) box(px + s * 1.2, 0, 215, 0.12, 2.4, 0.12, 0x1d3557); box(px, 2.3, 215, 2.5, 0.07, 0.07, METAL, false, false); box(px, 1.6, 215, 2.5, 0.06, 0.06, METAL, false, false); gymSpot('pull', px, 215, 0.3, 0, px, 213.2, false); }
   for (const bx of [-128, -120]) {
     box(bx, 0.4, 212, 2.2, 0.08, 0.5, 0x8a5a2b, false, false); for (const s of [-0.9, 0.9]) box(bx + s, 0, 212, 0.1, 0.4, 0.4, DARK, false, false);
     for (const o of [-0.5, 0.5]) sitSpot(bx + o, 212, 0, 0, bx + o, 210.8, null);
@@ -3086,7 +3110,7 @@ function update(dt) {
   me.drive(dt, { x: P.x, y: P.y, z: P.z, vx, vz, seat: driving && dv.bike ? bikeSeat : riding && riding.v.bike ? rideSeatFor(riding.v) : seat, yaw: camera.rotation.y, swim: swimming, swimY: P.y + EYE - 0.4, eating: !!eating, hug: hug && { ang: hug.ang, e: Math.max(0, Math.min(1, hug.t / .6, (5 - hug.t) / .4)) } });
   const nc = nearVeh(), nr = nearRide(), ns = driving || riding || nc || nr || seat || nearSpot(), sb = $('sitBtn');
   sb.classList.toggle('show', !!ns); sb.classList.toggle('drv', !!driving);   // while driving the exit button moves up under the speed / fuel bar so it does not cover the vehicle
-  if (ns) sb.textContent = (riding ? '🚪 ចុះ' : driving ? (dv.bike ? '🚪 Get off' : '🚪 Exit car') : nr && !nc ? '🚗 ជិះជាមួយ' : nc ? (nc.bike ? '🏍 Ride' : '🚗 Drive') : seat ? '🧍 Stand up' : ns.type === 'sleep' ? '🛏 Sleep' : '🪑 Sit') + (mobile ? '' : ' [F]');
+  if (ns) sb.textContent = (riding ? '🚪 ចុះ' : driving ? (dv.bike ? '🚪 Get off' : '🚪 Exit car') : nr && !nc ? '🚗 ជិះជាមួយ' : nc ? (nc.bike ? '🏍 Ride' : '🚗 Drive') : seat ? '🧍 Stand up' : ns.type === 'sleep' ? '🛏 Sleep' : ns.type === 'gym' ? '🏋️ ហាត់' : '🪑 Sit') + (mobile ? '' : ' [F]');
   const fb = $('followBtn'), cf = canFollow(); fb.classList.toggle('show', cf); if (cf) fb.textContent = 'តាមខ្ញុំ' + (mobile ? '' : ' [G]');
   const hb = $('hugBtn'), ch = canHug(); hb.classList.toggle('show', ch); if (ch) hb.textContent = (AI_COMPANION ? 'ឱប' : ((mpHugState() || {}).label || 'ឱប')) + (mobile ? '' : ' [H]');
   const cbuy = canBuy() && !buyOpen; buyBtn.classList.toggle("show", cbuy); if (cbuy) buyBtn.textContent = '🛒 ទិញ' + (mobile ? '' : ' [B]');

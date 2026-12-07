@@ -96,3 +96,6 @@ The z = 60 fruit road branches to the left (toward -z) at x = 104 and runs 169 m
 
 ### Phase 3z – north road + fitness club
 The cross road at x -136 (beside the 8 Ball Pool hall, on its left) now continues north from z 123 to a forecourt at z 209 and a FITNESS CLUB (x -158..-114, z 226..244): spin bikes (turning flywheels), treadmills, benches (seats), racks, boxing ring, punching bags, mirror wall, outdoor pull-up bars. The player/vehicle clamp is z <= 262 and the server `WORLD.maxZ` is 290. Door and seats are appended after all existing ones.
+
+### Phase 4a – working out in the fitness club
+The club equipment is usable: treadmills (run, the belt stripes move), spin bikes (pedal, flywheel turns), dumbbell rack (curls), lifting platforms (barbell overhead press), punching bags (jab-cross, the bag sways) and the outdoor pull-up bars. Each station is a seat-like spot `{ type: "gym", gk }`, so no new network messages are needed: the normal seat sync (anim `sit` + seat index) shows who is working out and on what, and `npc.js` poses the body from `spot.gk` (`gymPose`). The club interior was brightened (unlit ceiling/floor, emissive walls) without adding lights.
