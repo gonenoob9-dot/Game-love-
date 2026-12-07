@@ -94,7 +94,7 @@ export function createGlbRig(THREE, model, { height = 1.7 } = {}) {
     /* pelvis + torso */
     const legSw = (legs[0].rotation.x - legs[1].rotation.x) * .5;
     const walk = legSw !== 0 && sf > .05 ? 1 : 0;
-    const yaw = clamp(-legSw * .2 * walk, -.22, .22), tw = -yaw * 1.3;
+    const yaw = clamp(-legSw * .2 * walk, -.22, .22), tw = -yaw * 1.3 + (st.twist || 0);   // st.twist: extra upper-body turn relative to the hips (boxing)
     swell += (Math.sin(t * 1.7) - swell) * Math.min(1, dq * 4);
     const breath = swell * .012, lean = run * .17 * sf + (st.tilt || 0);   // st.tilt: extra forward bend of the back only (the legs stay put), used when riding a motorbike
     const dH = qy(D.Hips, yaw);

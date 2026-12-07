@@ -3,7 +3,7 @@ import { PointerLockControls } from 'three/addons/controls/PointerLockControls.j
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import { createGlbRig } from './glbrig.js';
-import { createCharacter } from './npc.js';
+import { createCharacter, boxBagAngle } from './npc.js';
 import bannerData from './banner-data.js';
 import { AVATARS } from './avatars.js';
 import cryData from './cry-data.js';
@@ -2185,10 +2185,10 @@ const parkAnims = []; let parkT = 0; function parkStep(dt) { parkT += dt; for (c
     const pv = new THREE.Group(); pv.position.set(bx, 1.95, 241.5); scene.add(pv);                                                    // the bag hangs from its top
     const bag = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.25, 1.2, 14), M(0xb91c1c, 0.8)); bag.position.y = -0.65; bag.castShadow = true; pv.add(bag);
     const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.25, 0.1, 14), M(0x111114, 0.6)); cap.position.y = -0.03; pv.add(cap);
-    bags.push({ pv, sp: gymSpot('punch', bx, 240.35, 0.04, Math.PI, bx, 238.9, false), amp: 0 });
+    bags.push({ pv, sp: gymSpot('punch', bx, 240.55, 0.04, Math.PI, bx, 239.0, false), amp: 0 });
   }
   // the bag is knocked away by every punch: same wall-clock rhythm as the boxer's jabs (npc.js), so every screen shows hits and swing together
-  parkAnims.push(dt => { const p = Date.now() / 1000 * 5.5; for (const b of bags) { b.amp += ((b.sp.taken ? 0.22 : 0) - b.amp) * Math.min(1, dt * 4); b.pv.rotation.x = -b.amp * Math.abs(Math.sin(p)); } });
+  parkAnims.push(dt => { const a = boxBagAngle(Date.now() / 1000); for (const b of bags) { b.amp += ((b.sp.taken ? 1 : 0) - b.amp) * Math.min(1, dt * 4); b.pv.rotation.x = -b.amp * a; } });
 
   // ---- outdoor workout corner on the forecourt: pull-up bars + two benches ----
   for (const px of [-163, -159]) { for (const s of [-1, 1]) box(px + s * 1.2, 0, 215, 0.12, 2.4, 0.12, 0x1d3557); box(px, 2.3, 215, 2.5, 0.07, 0.07, METAL, false, false); box(px, 1.6, 215, 2.5, 0.06, 0.06, METAL, false, false); gymSpot('pull', px, 215, 0.3, 0, px, 213.2, false); }

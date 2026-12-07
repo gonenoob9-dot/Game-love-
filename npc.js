@@ -4,6 +4,24 @@
 import { createGlbRig } from './glbrig.js';
 
 // glb (optional): { scene, height } — a Mixamo-rigged 3D model that replaces the built-in body (used for Ny Ny and G1 G1).
+/* ---- boxing timeline: one shared combination loop on the wall clock, so the boxer and the punching bag (game.js) agree on every screen ----
+   J = jab (lead hand), X = cross (rear hand, hips + shoulders turn through), U = lead uppercut. Each punch lasts BOX_D seconds. */
+const BOX = [[0, 'J'], [.4, 'X'], [1.1, 'J'], [1.4, 'J'], [1.75, 'X'], [2.5, 'J'], [2.85, 'X'], [3.2, 'U'], [3.6, 'X']], BOX_P = 4.3, BOX_D = .3;
+const sstep = x => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); };
+export function boxAt(sec) {
+  const s = ((sec % BOX_P) + BOX_P) % BOX_P;
+  for (const [t0, k] of BOX) {
+    const tau = s - t0;
+    if (tau >= 0 && tau < BOX_D) return { k, tau, e: tau < .12 ? sstep(tau / .12) : 1 - sstep((tau - .12) / .18) };   // e: 0 = guard, 1 = arm fully out
+  }
+  return { k: null, tau: 0, e: 0 };
+}
+export function boxBagAngle(sec) {   // how far the bag is knocked back right now (radians, sum of damped swings from the last punches)
+  const s = ((sec % BOX_P) + BOX_P) % BOX_P; let a = 0;
+  for (const cycle of [0, 1]) for (const [t0, k] of BOX) { const d = s + cycle * BOX_P - (t0 + .12) ; if (d >= 0 && d < 2.2) a += (k === 'X' ? .3 : k === 'U' ? .22 : .17) * Math.exp(-3.4 * d) * Math.cos(6.5 * d); }
+  return a;
+}
+
 export function createCharacter({ THREE, scene, doors, cols, player, FL, STEP, kind = 'girl', name = 'Mina', start = 'HC', spots = [], look = {}, at = null, avoid = null, glb = null }) {
 
   /* ================= WAYPOINT GRAPH [x, z, floorY] ================= */
@@ -337,10 +355,11 @@ export function createCharacter({ THREE, scene, doors, cols, player, FL, STEP, k
 
   /* ---- sit / sleep actions ---- */
   const drop = hipH - (rig ? .54 : .47), legs = [legL, legR], shins = [legL.userData.shin, legR.userData.shin];
-  let gymK = null, gymObjs = [];   // gym station: what the hands / the barbell hold right now
+  let gymK = null, gymObjs = [], gymTwist = 0;   // gym station: what the hands / the barbell hold right now
   function gymHide() { for (const o of gymObjs) o.removeFromParent(); gymObjs = []; gymK = null; }
   function resetPose() {
     if (gymK) gymHide();
+    gymTwist = 0;
     body.position.y = 0; g.rotation.x = 0; legs.forEach(l => l.rotation.x = 0); shins.forEach(s => s.rotation.x = 0);
     armL.rotation.x = armR.rotation.x = 0; armL.userData.el.rotation.x = armR.userData.el.rotation.x = 0; armL.rotation.z = armZ0[0]; armR.rotation.z = armZ0[1]; armL.rotation.y = armR.rotation.y = 0;
     body.rotation.x = 0; head.rotation.z = 0; head.rotation.x = 0; sf = 0; bikeGrip = false; bikeTilt = 0; bikeAbd = 0;
@@ -370,8 +389,7 @@ export function createCharacter({ THREE, scene, doors, cols, player, FL, STEP, k
     if (k === 'curl') for (let i = 0; i < 2; i++) {
       const d = new THREE.Group(); d.add(along(new THREE.CylinderGeometry(.014, .014, .16, 8), mat(0xcfd4d8, .3)), along(new THREE.CylinderGeometry(.05, .05, .03, 12), mat(0x111114, .5), -.07), along(new THREE.CylinderGeometry(.05, .05, .03, 12), mat(0x111114, .5), .07));
       d.position.set(ph[0], ph[1], ph[2]); hand(i).add(d); gymObjs.push(d);
-    } else if (k === 'punch') for (let i = 0; i < 2; i++) {
-      const gl = new THREE.Mesh(new THREE.BoxGeometry(.11, .12, .14), mat(0xd62828, .5)); gl.position.set(ph[0], ph[1] - .02, ph[2]); hand(i).add(gl); gymObjs.push(gl);
+    } else if (k === 'punch') {   // bare fists: nothing in the hands
     } else if (k === 'press') {
       const b = new THREE.Group(); b.add(along(new THREE.CylinderGeometry(.013, .013, 1.9, 8), mat(0xcfd4d8, .3)));
       for (const x of [-.72, -.78, .72, .78]) b.add(along(new THREE.CylinderGeometry(.17, .17, .045, 14), mat(0x111114, .5), x));
@@ -405,11 +423,17 @@ export function createCharacter({ THREE, scene, doors, cols, player, FL, STEP, k
       const u = Math.sin(t * 2) * .5 + .5, e = u * u * (3 - 2 * u), Y = 1.36 + .66 * e, Z = .25 - .17 * e;   // up past the face: the bar moves back over the head
       armIK(armL, Z, Y); armIK(armR, Z, Y); bikeGrip = true; body.rotation.x = -.04 * e; head.rotation.x = -.1 * e;
       const bar = gymObjs[0]; if (bar) bar.position.set(0, Y, Z);
-    } else if (k === 'punch') {   // jab - cross at the bag
-      const p = Date.now() / 1000 * 5.5, jl = Math.max(0, Math.sin(p)), jr = Math.max(0, -Math.sin(p));   // wall-clock rhythm: the bag (game.js) is hit in step
-      armL.rotation.x = -.9 - .65 * jl; armL.userData.el.rotation.x = -1.55 + 1.45 * jl;
-      armR.rotation.x = -.9 - .65 * jr; armR.userData.el.rotation.x = -1.55 + 1.45 * jr;
-      legL.rotation.x = .3; legR.rotation.x = -.3; body.position.y = -Math.abs(Math.sin(p)) * .03; body.rotation.x = .08 + .05 * Math.abs(Math.sin(p)); bikeGrip = true;
+    } else if (k === 'punch') {   // boxing: orthodox stance, guard at the chin, jab - cross - uppercut combinations with hip / shoulder turn
+      const sec = Date.now() / 1000, bx = boxAt(sec), e = bx.e, bob = Math.sin(sec * 7);
+      let L = [.27, 1.56], R = [.25, 1.55], twist = 0, dip = 0;   // hand targets (forward, height) in the body frame: guard = fists at the chin, elbows tucked in
+      if (bx.k === 'J') { L = [.27 + .4 * e, 1.56 - .05 * e]; twist = -.14 * e; }
+      else if (bx.k === 'X') { R = [.25 + .43 * e, 1.55 - .06 * e]; twist = .5 * e; dip = .02 * e; }
+      else if (bx.k === 'U') { const q = bx.tau / BOX_D, lo = [.3, 1.1], hi = [.46, 1.62]; const mix = (a, b, f) => [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f];
+        L = q < .33 ? mix([.27, 1.56], lo, sstep(q / .33)) : q < .66 ? mix(lo, hi, sstep((q - .33) / .33)) : mix(hi, [.27, 1.56], sstep((q - .66) / .34)); twist = -.22 * Math.sin(Math.PI * q); dip = .06 * Math.sin(Math.PI * Math.min(1, q * 1.5)); }
+      body.position.y = -.035 - .012 * bob - dip; body.rotation.x = .12 + .06 * e; gymTwist = twist; head.rotation.y = -twist * .8; head.rotation.x = .1;
+      armIK(armL, L[0], L[1]); armIK(armR, R[0], R[1]);
+      legL.rotation.x = .3 + .03 * bob; legR.rotation.x = -.3 - .03 * bob; shins[0].rotation.x = .2; shins[1].rotation.x = .3;   // lead foot forward, knees soft
+      bikeGrip = true;
     } else if (k === 'pull') {    // hanging from the bar, pulling up
       const u = (Math.sin(t * 1.6) + 1) / 2;
       armL.rotation.x = armR.rotation.x = -2.95; armL.userData.el.rotation.x = armR.userData.el.rotation.x = -1.7 * u; bikeGrip = true;
@@ -489,7 +513,7 @@ export function createCharacter({ THREE, scene, doors, cols, player, FL, STEP, k
   function rigApply(dt) {
     if (!rig || !g.visible || disposed) return;
     runS += (runT - runS) * Math.min(1, dt * 5);
-    rigSt.tilt = bikeTilt; rigSt.abd = bikeAbd; rigSt.armOut = bikeAbd * .5; rigSt.dt = dt; rigSt.t = t; rigSt.sf = sf; rigSt.run = runS; rigSt.swim = drvSwim;
+    rigSt.twist = gymTwist; rigSt.tilt = bikeTilt; rigSt.abd = bikeAbd; rigSt.armOut = bikeAbd * .5; rigSt.dt = dt; rigSt.t = t; rigSt.sf = sf; rigSt.run = runS; rigSt.swim = drvSwim;
     rigSt.grip[0] = bikeGrip || !!phoneUp || !!(cueM && cueM.visible); rigSt.grip[1] = bikeGrip || !!(cup && cup.visible) || !!(cueM && cueM.visible);
     rig.apply(rigSt);
   }

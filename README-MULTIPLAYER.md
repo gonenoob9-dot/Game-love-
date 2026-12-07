@@ -99,3 +99,6 @@ The cross road at x -136 (beside the 8 Ball Pool hall, on its left) now continue
 
 ### Phase 4a – working out in the fitness club
 The club equipment is usable: treadmills (run, the belt stripes move), spin bikes (pedal, flywheel turns), dumbbell rack (curls), lifting platforms (barbell overhead press), punching bags (jab-cross, the bag sways) and the outdoor pull-up bars. Each station is a seat-like spot `{ type: "gym", gk }`, so no new network messages are needed: the normal seat sync (anim `sit` + seat index) shows who is working out and on what, and `npc.js` poses the body from `spot.gk` (`gymPose`). The club interior was brightened (unlit ceiling/floor, emissive walls) without adding lights.
+
+### Phase 4b – real boxing at the bag
+Bare fists (no gloves). One shared combination loop on the wall clock (`boxAt` in `npc.js`): jab, cross (hips + shoulders turn through, `st.twist` in `glbrig.js`), lead uppercut, with the guard held at the chin in between; hands are placed by `armIK`. The bag (`boxBagAngle`) is knocked back by every landed punch, on the same clock, so every screen sees the same fight.
