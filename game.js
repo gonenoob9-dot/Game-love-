@@ -2009,6 +2009,89 @@ const parkAnims = []; let parkT = 0; function parkStep(dt) { parkT += dt; for (c
   [[-178, -210], [-178, -232], [-178, -248], [-150, -248], [-122, -250], [-92, -250], [-92, -232], [-120, -206], [-150, -206], [-186, -222], [-170, -206], [-100, -206], [-130, -250], [-148, -232], [-124, -232], [-84, -222]].forEach(([x, z], i) => tree(x, z, 1 + (i % 4) * 0.12));
 }
 
+/* ================= SCHOOL ROAD (the z = 60 fruit road branches off to the left, runs straight on) + PRIMARY SCHOOL ================= */
+// Branch at x = 104 (6 m road, x 101..107) leaving the fruit road to the left (toward -z) and running 169 m to the school gate at z = -112.
+// School compound x 64..144, z -112 .. -196: 4 classrooms (desks you can sit at), verandah with benches, flag, football pitch and basketball court.
+// Nothing here is created before anything that already existed: its doors / seats are appended at the end of the door and seat lists.
+{
+  const RX = 104, ZJ = 57, ZE = -112, CZ = (ZJ + ZE) / 2, LEN = ZJ - ZE;
+  const GLOWM = new THREE.MeshBasicMaterial({ color: 0xfff2c0 });
+  box(RX, 0, CZ, 6, 0.03, LEN, ASPH, false, false);                                                      // the road
+  box(RX, 0, 56.3, 6, 0.065, 1.4, ASPH, false, false);                                                   // crosses the fruit road's sidewalk
+  for (let z = 53; z > ZE + 3; z -= 4) box(RX, 0.035, z, 0.15, 0.01, 1.8, WHITE, false, false);           // dashed centre line
+  for (const sg of [-1, 1]) box(RX + sg * 3.7, 0, (55.6 + ZE) / 2, 1.4, 0.06, 55.6 - ZE, 0xbdb8ae, false, false);   // sidewalks
+  for (let i = 0; i < 6; i++) box(RX - 2.5 + i, 0.035, -106, 0.55, 0.01, 2.4, WHITE, false, false);       // zebra crossing in front of the gate
+  let li = 0; for (let z = 44; z > ZE + 6; z -= 18, li++) {                                              // street lamps, alternating sides
+    const sx = li % 2 ? RX + 3.7 : RX - 3.7, dir = li % 2 ? -1 : 1;
+    box(sx, 0, z, 0.12, 4.2, 0.12, DARK); box(sx + dir * 0.5, 4.1, z, 1.1, 0.1, 0.12, DARK, false); box(sx + dir * 0.9, 4.0, z, 0.35, 0.12, 0.25, GLOWM, false, false);
+  }
+  for (let z = 40, i = 0; z > ZE + 8; z -= 20, i++) { tree(RX - 9.5, z - (i % 2) * 4, 1 + (i % 3) * 0.1); tree(RX + 9.5, z - 10 + (i % 2) * 3, 1.05 + (i % 2) * 0.1); }
+  box(96, 0, 53.2, 0.12, 2.6, 0.12, DARK);                                                               // direction sign at the junction (seen when driving east on the fruit road)
+  board(96, 2.6, 53.2, 3.8, 1.0, labelTex([['◀ SCHOOL · 170 m', 46, 40], ['🏫 សាលារៀន', 34, 88]], 512, 128, '#14532d', '#ffffff')).rotation.y = Math.PI / 2;
+
+  // ---- compound: brick wall (gate in front), paving ----
+  const SX0 = 64, SX1 = 144, SZ0 = -112, SZ1 = -196, BRK = 0xb9553a;
+  box((SX0 + 99.2) / 2, 0, SZ0, 99.2 - SX0, 1.2, 0.3, BRK); box((108.8 + SX1) / 2, 0, SZ0, SX1 - 108.8, 1.2, 0.3, BRK);
+  box(SX0, 0, (SZ0 + SZ1) / 2, 0.3, 1.2, SZ0 - SZ1, BRK); box(SX1, 0, (SZ0 + SZ1) / 2, 0.3, 1.2, SZ0 - SZ1, BRK); box((SX0 + SX1) / 2, 0, SZ1, SX1 - SX0, 1.2, 0.3, BRK);
+  for (const gx of [99.6, 108.4]) box(gx, 0, SZ0, 0.8, 3.4, 0.8, 0xe8e1d4);                              // gate pillars
+  box(RX, 3.1, SZ0, 9.6, 0.4, 0.5, 0xe8e1d4, false);
+  board(RX, 3.5, SZ0 - 0.0, 8.6, 1.3, labelTex([['សាលាបឋមសិក្សា', 62, 52], ['PRIMARY SCHOOL', 40, 106]], 768, 160, '#1d4e89', '#ffffff')).rotation.y = Math.PI;   // faces the road
+  box(RX, 0, -118, 80, 0.035, 12, 0xcfc8bb, false, false);                                                // paved forecourt
+
+  // ---- classroom building x 80..128, z -135 .. -124, front (with doors) facing the gate ----
+  const BX0 = 80, BX1 = 128, BZ0 = -135, BZ1 = -124, YW = M(0xf2d479, 0.8), ROOF = M(0x1d4e89, 0.6), cxs = [86, 98, 110, 122];
+  const front = [], back = []; cxs.forEach(cx => { front.push(win(cx - 3.5, 2.4), win(cx, 2.4), dr(cx + 4, 1.3)); back.push(win(cx - 4.2, 1.8), win(cx + 4.2, 1.8)); });
+  wall('x', BZ1, BX0, BX1, front, 0, YW); wall('x', BZ0, BX0, BX1, back, 0, YW);
+  for (const px of [92, 104, 116]) wall('z', px, BZ0, BZ1, [], 0, YW);
+  wall('z', BX0, BZ0, BZ1, [win(-129.5, 2.4)], 0, YW); wall('z', BX1, BZ0, BZ1, [win(-129.5, 2.4)], 0, YW);
+  box(104, 3.0, -129.5, 50, 0.3, 14, ROOF, false, false);                                                // roof
+  box(104, 2.85, -121.25, 50, 0.2, 3.6, ROOF, false, false);                                             // verandah roof
+  box(104, 0, -121.8, 50.4, 0.12, 4.6, 0xcfc8bb, false, false);                                          // verandah floor
+  for (let x = 80; x <= 128; x += 8) box(x, 0, -119.8, 0.35, 2.9, 0.35, 0xf4f1ea);                        // verandah columns
+  board(104, 3.05, -119.5, 18, 1.6, labelTex([['សាលាបឋមសិក្សា', 64, 56], ['PRIMARY SCHOOL', 42, 112]], 768, 160, '#14315c', '#ffd43b')).rotation.y = Math.PI;
+  const WD2 = 0x8a5a2b, boards = [['ក ខ គ ឃ ង', 'អក្សរខ្មែរ'], ['1 2 3 4 5', 'Math · គណិត'], ['A B C D E', 'English'], ['១ ២ ៣ ៤ ៥', 'លេខខ្មែរ']];
+  cxs.forEach((cx, ri) => {
+    board(cx, 1.0, BZ0 + 0.12, 5, 1.4, labelTex([[boards[ri][0], 84, 62], [boards[ri][1], 40, 118]], 512, 160, '#1f3d2b', '#ffffff')).rotation.y = Math.PI;   // blackboard (faces the room)
+    box(cx, 0, -133.3, 1.8, 0.75, 0.7, 0x6b4f3a);                                                        // teacher's desk
+    for (let r = 0; r < 3; r++) for (const dx of [-2.2, 2.2]) {                                           // 6 student desks + chairs you can sit on
+      const x = cx + dx, z = -131.4 + r * 2.7;
+      box(x, 0.7, z, 1.5, 0.06, 0.6, WD2, false, false); box(x, 0, z, 1.3, 0.7, 0.4, WD2, true, false);
+      box(x, 0, z + 0.85, 0.5, 0.42, 0.5, 0x2563eb, false, false); box(x, 0.42, z + 1.08, 0.5, 0.45, 0.06, 0x2563eb, false, false);
+      sitSpot(x, z + 0.85, 0, 0, x + (dx > 0 ? 1.4 : -1.4), z + 0.85, null);
+    }
+  });
+  for (const bx of [96, 108, 120]) {                                                                      // benches on the verandah (seats face the yard)
+    box(bx, 0.4, -122.8, 2.2, 0.08, 0.5, WD2, false, false); for (const s of [-0.9, 0.9]) box(bx + s, 0, -122.8, 0.1, 0.4, 0.4, DARK, false, false);
+    for (const o of [-0.5, 0.5]) sitSpot(bx + o, -122.8, 0, Math.PI, bx + o, -121.4, null);
+  }
+
+  // ---- flag (blue - red - blue with a white temple), waves a little ----
+  box(92, 0, -116, 0.14, 9, 0.14, 0xcccccc);
+  const flag = new THREE.Group(); flag.position.set(92.07, 7.1, -116); scene.add(flag);
+  const fp = (c, w, h, x, y, z = 0) => { const m = new THREE.Mesh(G, mt(c)); m.scale.set(w, h, 0.04); m.position.set(x, y, z); flag.add(m); };
+  fp(0x032ea1, 2.7, 0.45, 1.35, 0.225); fp(0xe00025, 2.7, 0.9, 1.35, 0.9); fp(0x032ea1, 2.7, 0.45, 1.35, 1.575);
+  fp(0xffffff, 0.8, 0.08, 1.35, 0.6, 0.03); for (const o of [-0.25, 0, 0.25]) fp(0xffffff, 0.1, o === 0 ? 0.42 : 0.3, 1.35 + o, o === 0 ? 0.85 : 0.8, 0.03);
+  parkAnims.push((dt, t) => { flag.rotation.y = Math.sin(t * 2.2) * 0.1; });
+
+  // ---- football pitch x 72..108, z -146..-192 ----
+  box(90, 0, -169, 36, 0.02, 46, 0x3f9d3a, false, false);
+  const ln = (x, z, w, d) => box(x, 0.025, z, w, 0.01, d, WHITE, false, false);
+  ln(90, -146, 36, 0.2); ln(90, -192, 36, 0.2); ln(72, -169, 0.2, 46); ln(108, -169, 0.2, 46); ln(90, -169, 36, 0.2);
+  for (const zz of [-146, -192]) { const s = zz > -169 ? -1 : 1; ln(90, zz + s * 5.5, 16, 0.2); ln(82, zz + s * 2.75, 0.2, 5.5); ln(98, zz + s * 2.75, 0.2, 5.5); }
+  { const ring = new THREE.Mesh(new THREE.RingGeometry(4.4, 4.6, 40), new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide })); ring.rotation.x = -Math.PI / 2; ring.position.set(90, 0.03, -169); scene.add(ring); }
+  for (const zz of [-146, -192]) { for (const s of [-1, 1]) box(90 + s * 3.66, 0, zz, 0.12, 2.4, 0.12, WHITE, false, false); box(90, 2.4, zz, 7.44, 0.12, 0.12, WHITE, false, false); }
+
+  // ---- basketball court x 121..136, z -146..-174 ----
+  box(128.5, 0, -160, 15, 0.03, 28, 0x2f6f9f, false, false);
+  ln(128.5, -146, 15, 0.15); ln(128.5, -174, 15, 0.15); ln(121, -160, 0.15, 28); ln(136, -160, 0.15, 28); ln(128.5, -160, 15, 0.15);
+  { const ring = new THREE.Mesh(new THREE.RingGeometry(1.7, 1.85, 32), new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide })); ring.rotation.x = -Math.PI / 2; ring.position.set(128.5, 0.035, -160); scene.add(ring); }
+  for (const [zE, dir] of [[-145.2, -1], [-174.8, 1]]) {
+    box(128.5, 0, zE, 0.15, 3.2, 0.15, DARK); box(128.5, 2.2, zE + dir * 0.55, 1.8, 1.05, 0.06, 0xf4f4f4, false, false);
+    const hoop = new THREE.Mesh(new THREE.TorusGeometry(0.23, 0.025, 6, 16), new THREE.MeshBasicMaterial({ color: 0xff6a00 })); hoop.rotation.x = Math.PI / 2; hoop.position.set(128.5, 2.45, zE + dir * 0.85); scene.add(hoop);
+  }
+  [[68, -122], [68, -150], [68, -178], [68, -192], [140, -122], [140, -186], [112, -192], [126, -184], [112, -148], [76, -128]].forEach(([x, z], i) => tree(x, z, 1 + (i % 3) * 0.1));
+}
+
 /* ---- car & moto shop: buy a vehicle (Buy -> Car/Moto -> pick -> confirm) ---- */
 const CATALOG = {
   car: [{ name: 'ឡានខៀវ', col: 0x1d6fb8, price: 12000 }, { name: 'ឡានលឿង', col: 0xe9c46a, price: 15000 }, { name: 'ឡានបៃតង', col: 0x2a9d8f, price: 18000 }, { name: 'ឡានក្រហម', col: 0xb02a2a, price: 22000 }, { name: 'Ford Raptor F-150', col: 0x0d0d10, price: 45000, model: 'raptor', img: raptorImg }],

@@ -90,3 +90,6 @@ The park's ferris wheel has 8 open cabins (low walls, roof on posts) with 2 seat
 `models/ny_ny6.glb` and `models/g1_g1_6.glb` are the 6th wardrobe outfit (same conversion, ~1.3 MB each). The server accepts outfits 0..5 (`MAX_OUTFIT = 5`).
 
 `models/ny_ny7.glb` is the 7th outfit of Ny Ny (G1 G1 has 6). The server accepts outfits 0..6 (`MAX_OUTFIT = 6`); a character without that outfit simply shows its first one.
+
+### Phase 3y – school road + primary school
+The z = 60 fruit road branches to the left (toward -z) at x = 104 and runs 169 m straight to a school gate at z = -112. The compound (x 64..144, z -112..-196) has 4 classrooms (4 doors, 24 desk chairs), 6 verandah bench seats, a flag, a football pitch and a basketball court. Its doors and seats are appended after every existing one, so existing door/seat indices do not move; all players must run the same version.
