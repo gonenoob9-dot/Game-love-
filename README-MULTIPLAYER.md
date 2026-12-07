@@ -86,3 +86,5 @@ Park swings (phase 3t): the two swings are sit spots (ordinary seat ids, so seat
 The park's ferris wheel has 8 open cabins (low walls, roof on posts) with 2 seats each (16 sit spots, same list on every client). The wheel angle is a function of the wall clock (`Date.now()`), so all screens show the same wheel; each seat follows its cabin every frame and is synced with the normal seat sync. Boarding works while a cabin is near the ground; getting off is only allowed when the cabin is within 1.5 m of the ground. All players must run the same game version.
 
 `models/ny_ny5.glb` and `models/g1_g1_5.glb` are the 5th wardrobe outfit (same conversion as outfit 4, ~1.6 MB each). The server now accepts outfits 0..4 (`MAX_OUTFIT = 4`).
+
+`models/ny_ny6.glb` and `models/g1_g1_6.glb` are the 6th wardrobe outfit (same conversion, ~1.3 MB each). The server accepts outfits 0..5 (`MAX_OUTFIT = 5`).

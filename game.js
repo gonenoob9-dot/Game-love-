@@ -1093,11 +1093,11 @@ const avoidList = () => { const l = staticAvoid.slice(); for (const v of fleet) 
 const common = { THREE, scene, doors, cols, player: P, FL, STEP, spots, avoid: avoidList };
 /* ---- 3D bodies for the two main characters (Mixamo-rigged .glb in /models). Guests and bots keep the built-in bodies.
    If a model can't be loaded, that character simply keeps the built-in body. ---- */
-const MODELS = { dog: null, boy5: null, girl5: null, boy4: null, girl4: null, boy3: null, girl3: null, girl2: null, boy2: null, girl: null, boy: null, baby: null, babyCry: null };
+const MODELS = { dog: null, boy6: null, girl6: null, boy5: null, girl5: null, boy4: null, girl4: null, boy3: null, girl3: null, girl2: null, boy2: null, girl: null, boy: null, baby: null, babyCry: null };
 {
   const playB = document.getElementById('play');
   const loader = new GLTFLoader(), load = u => new Promise((ok, no) => loader.load(u, ok, undefined, no));
-  const [a, b, c, d, e2, f2, h3, i3, dg, h4, i4, h5, i5] = await Promise.allSettled([load('models/ny_ny.glb'), load('models/g1_g1.glb'), load('models/baby.glb'), load('models/baby_cry.glb'), load('models/ny_ny2.glb'), load('models/g1_g1_2.glb'), load('models/ny_ny3.glb'), load('models/g1_g1_3.glb'), load('models/dog.glb'), load('models/ny_ny4.glb'), load('models/g1_g1_4.glb'), load('models/ny_ny5.glb'), load('models/g1_g1_5.glb')]);
+  const [a, b, c, d, e2, f2, h3, i3, dg, h4, i4, h5, i5, h6, i6] = await Promise.allSettled([load('models/ny_ny.glb'), load('models/g1_g1.glb'), load('models/baby.glb'), load('models/baby_cry.glb'), load('models/ny_ny2.glb'), load('models/g1_g1_2.glb'), load('models/ny_ny3.glb'), load('models/g1_g1_3.glb'), load('models/dog.glb'), load('models/ny_ny4.glb'), load('models/g1_g1_4.glb'), load('models/ny_ny5.glb'), load('models/g1_g1_5.glb'), load('models/ny_ny6.glb'), load('models/g1_g1_6.glb')]);
   if (a.status === 'fulfilled') MODELS.girl = { scene: a.value.scene, height: 1.66 }; else console.warn('Ny Ny model not loaded:', a.reason);
   if (b.status === 'fulfilled') MODELS.boy = { scene: b.value.scene, height: 1.78 }; else console.warn('G1 G1 model not loaded:', b.reason);
   if (c.status === 'fulfilled') MODELS.baby = { scene: c.value.scene }; else console.warn('Baby model not loaded:', c.reason);
@@ -1108,6 +1108,8 @@ const MODELS = { dog: null, boy5: null, girl5: null, boy4: null, girl4: null, bo
   if (h4.status === 'fulfilled') MODELS.girl4 = { scene: h4.value.scene, height: 1.66 }; else console.warn('Ny Ny outfit 4 not loaded:', h4.reason);
   if (h5.status === 'fulfilled') MODELS.girl5 = { scene: h5.value.scene, height: 1.66 }; else console.warn('Ny Ny outfit 5 not loaded:', h5.reason);
   if (i5.status === 'fulfilled') MODELS.boy5 = { scene: i5.value.scene, height: 1.78 }; else console.warn('G1 G1 outfit 5 not loaded:', i5.reason);
+  if (h6.status === 'fulfilled') MODELS.girl6 = { scene: h6.value.scene, height: 1.66 }; else console.warn('Ny Ny outfit 6 not loaded:', h6.reason);
+  if (i6.status === 'fulfilled') MODELS.boy6 = { scene: i6.value.scene, height: 1.78 }; else console.warn('G1 G1 outfit 6 not loaded:', i6.reason);
   if (i4.status === 'fulfilled') MODELS.boy4 = { scene: i4.value.scene, height: 1.78 }; else console.warn('G1 G1 outfit 4 not loaded:', i4.reason);
   if (dg.status === 'fulfilled') MODELS.dog = { scene: dg.value.scene }; else console.warn('3D dog not loaded:', dg.reason);
   if (f2.status === 'fulfilled') MODELS.boy2 = { scene: f2.value.scene, height: 1.78 }; else console.warn('G1 G1 outfit 2 not loaded:', f2.reason);
@@ -2069,7 +2071,7 @@ const nearWardrobe = () => {
   for (const w of WARDROBES) { if (Math.abs(P.y - w.by) > 1.3) continue; const dx = Math.max(Math.abs(P.x - w.x) - w.w / 2, 0), dz = Math.max(Math.abs(P.z - w.z) - w.d / 2, 0); if (Math.hypot(dx, dz) < 1.3) return w; }
   return null;
 };
-const OUTFITS = { girl: { char: () => girl, label: '👧 Ny Ny', list: () => [MODELS.girl, MODELS.girl2, MODELS.girl3, MODELS.girl4, MODELS.girl5], h: 1.66 }, boy: { char: () => boy, label: '👦 G1 G1', list: () => [MODELS.boy, MODELS.boy2, MODELS.boy3, MODELS.boy4, MODELS.boy5], h: 1.78 } };
+const OUTFITS = { girl: { char: () => girl, label: '👧 Ny Ny', list: () => [MODELS.girl, MODELS.girl2, MODELS.girl3, MODELS.girl4, MODELS.girl5, MODELS.girl6], h: 1.66 }, boy: { char: () => boy, label: '👦 G1 G1', list: () => [MODELS.boy, MODELS.boy2, MODELS.boy3, MODELS.boy4, MODELS.boy5, MODELS.boy6], h: 1.78 } };
 const outfitNow = {};
 function applyOutfit(k, n, silent) {
   const o = OUTFITS[k], m = o.list()[n]; if (!m) { if (!silent) toast('ឈុតនេះផ្ទុកមិនបាន'); return false; }
