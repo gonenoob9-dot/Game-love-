@@ -3,7 +3,7 @@ import { PointerLockControls } from 'three/addons/controls/PointerLockControls.j
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import { createGlbRig } from './glbrig.js';
-import { createCharacter, boxBagAngle, matRep } from './npc.js';
+import { createCharacter, boxBagAngle, matRep, teachPath } from './npc.js';
 import bannerData from './banner-data.js';
 import { AVATARS } from './avatars.js';
 import cryData from './cry-data.js';
@@ -2216,6 +2216,7 @@ const schoolRooms = [];   // { cx, seats } per classroom: the student desks (spo
   const LESSON_SEC = 120, LESSON_PAY = 2000;
   const lessons = schoolRooms.map(r => {
     const sp = gymSpot('teach', r.cx + 1.8, -133.4, 0, 0, r.cx + 1.8, -130.6, false); sp.r = 1.9;
+    sp.bx = sp.x; sp.bz = sp.z; sp.tt = 0;
     return { r, sp, on: false, t: 0, kids: [], over: false };
   });
   function lessonStart(L) {
@@ -2249,6 +2250,7 @@ const schoolRooms = [];   // { cx, seats } per classroom: the student desks (spo
         } else if (L.sp.taken === 'player' && Math.floor(before / 30) !== Math.floor(L.t / 30)) toast('👩‍🏫 នៅសល់ ' + Math.round(LESSON_SEC - L.t) + ' វិនាទី');
       }
       if (L.over) L.kids.forEach(c => c.endSit());                  // anybody still walking in sits for a moment only, then leaves
+      const q = L.on ? teachPath(L.t) : { dx: 0, dz: 0 }; L.sp.tt = L.on ? L.t : 0; L.sp.x = L.sp.bx + q.dx; L.sp.z = L.sp.bz + q.dz;   // the teacher's spot (body + camera) walks along the routine
       L.kids.slice().forEach(c => c.update(dt));
     }
   });

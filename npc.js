@@ -10,6 +10,17 @@ const BOX = [[0, 'J'], [.4, 'X'], [1.1, 'J'], [1.4, 'J'], [1.75, 'X'], [2.5, 'J'
 const sstep = x => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); };
 /* mat exercises (push-up / sit-up / squat): one repetition cycle on the wall clock, so every screen shows the same moment.
    Returns 0..1: 0 = start position (arms straight / lying / standing), 1 = end position (chest down / sitting up / deep squat). */
+/* teacher routine (one 32 s loop, time = seconds since the lesson began): write on the board -> turn to the class and step forward -> explain
+   -> walk along the front of the class -> explain -> walk back -> turn to the board again. Returns the offset from the board spot (dx along x, dz toward the class),
+   the body turn psi (0 = facing the board, PI = facing the students) and whether the teacher is walking. */
+const TEACH_KF = [[0, 0, 0, 0, 0], [6, 0, 0, 0, 0], [8, 0, 1.1, Math.PI, 0], [12, 0, 1.1, Math.PI, 0], [13, 0, 1.1, Math.PI / 2, 0], [18, -3.6, 1.1, Math.PI / 2, 1], [19, -3.6, 1.1, Math.PI, 0], [23, -3.6, 1.1, Math.PI, 0],
+  [24, -3.6, 1.1, 1.5 * Math.PI, 0], [29, 0, 1.1, 1.5 * Math.PI, 1], [30, 0, 1.1, 2 * Math.PI, 0], [32, 0, 0, 2 * Math.PI, 0]];
+export function teachPath(sec) {
+  const t = ((sec % 32) + 32) % 32; let i = 0; while (i < TEACH_KF.length - 2 && t >= TEACH_KF[i + 1][0]) i++;
+  const a = TEACH_KF[i], b = TEACH_KF[i + 1], f = sstep((t - a[0]) / (b[0] - a[0]));
+  const walk = a[4] && b[4] ? 1 : 0, wx = (a[1] !== b[1]) && (t > a[0]) ? 1 : 0;
+  return { dx: a[1] + (b[1] - a[1]) * ((a[4] || b[4]) && a[1] !== b[1] ? (t - a[0]) / (b[0] - a[0]) : f), dz: a[2] + (b[2] - a[2]) * f, psi: a[3] + (b[3] - a[3]) * f, walk: walk || wx };
+}
 const MAT_P = { pushup: 2.4, situp: 3.0, squat: 3.4 };
 export function matRep(kind, sec) {
   const P = MAT_P[kind] || 3, u = (1 - Math.cos(2 * Math.PI * sec / P)) / 2;
@@ -362,11 +373,11 @@ export function createCharacter({ THREE, scene, doors, cols, player, FL, STEP, k
 
   /* ---- sit / sleep actions ---- */
   const drop = hipH - (rig ? .54 : .47), legs = [legL, legR], shins = [legL.userData.shin, legR.userData.shin];
-  let gymK = null, gymObjs = [], gymTwist = 0, gymWrist = 0;   // gym station: what the hands / the barbell hold right now
+  let gymK = null, gymObjs = [], gymTwist = 0, gymWrist = 0, gymYaw = 0;   // gym station: what the hands / the barbell hold right now
   function gymHide() { for (const o of gymObjs) o.removeFromParent(); gymObjs = []; gymK = null; }
   function resetPose() {
     if (gymK) gymHide();
-    gymTwist = 0; gymWrist = 0;
+    gymTwist = 0; gymWrist = 0; gymYaw = 0;
     body.position.y = 0; g.rotation.x = 0; legs.forEach(l => l.rotation.x = 0); shins.forEach(s => s.rotation.x = 0);
     armL.rotation.x = armR.rotation.x = 0; armL.userData.el.rotation.x = armR.userData.el.rotation.x = 0; armL.rotation.z = armZ0[0]; armR.rotation.z = armZ0[1]; armL.rotation.y = armR.rotation.y = 0;
     body.rotation.x = 0; head.rotation.z = 0; head.rotation.x = 0; sf = 0; bikeGrip = false; bikeTilt = 0; bikeAbd = 0;
@@ -412,7 +423,7 @@ export function createCharacter({ THREE, scene, doors, cols, player, FL, STEP, k
   }
   function gymPose(dt, s) {
     const k = s.gk; gymShow(k);
-    armL.rotation.y = armR.rotation.y = 0; g.rotation.x = 0; gymWrist = 0; let off = 0;   // off: the station's camera spot is not where the feet / hips are (lying poses), shift the body along its facing
+    armL.rotation.y = armR.rotation.y = 0; g.rotation.x = 0; gymWrist = 0; gymYaw = 0; let off = 0;   // off: the station's camera spot is not where the feet / hips are (lying poses), shift the body along its facing
     legs.forEach(l => l.rotation.x = 0); shins.forEach(x => x.rotation.x = 0); armL.rotation.x = armR.rotation.x = 0; armL.userData.el.rotation.x = armR.userData.el.rotation.x = 0;
     body.rotation.x = 0; body.position.y = 0; head.rotation.x = 0; head.rotation.y = 0; bikeGrip = false; bikeTilt = 0; bikeAbd = 0; sf = 0;
     let lift = 0;
@@ -460,10 +471,13 @@ export function createCharacter({ THREE, scene, doors, cols, player, FL, STEP, k
       body.position.y = (hipH - .05) / 2 * (Math.cos(al) + Math.cos(ga)) + .05 - hipH;
       bikeTilt = .8 * e; bikeAbd = .1 * e; head.rotation.x = -.35 * e; bikeGrip = true;
       armL.rotation.x = armR.rotation.x = -1.05 * e; armL.userData.el.rotation.x = armR.userData.el.rotation.x = -1.25 * e; armL.rotation.y = .4 * e; armR.rotation.y = -.4 * e;   // hands clasped at the chest, like the reference video
-    } else if (k === 'teach') {   // teacher at the blackboard: right hand writes, left hand holds the book, now and then looks back at the class
-      const sec = Date.now() / 1000, wv = Math.sin(sec * 2.3);
-      armIK(armR, .42 + .03 * Math.sin(sec * 1.1), 1.52 + .07 * wv); armL.rotation.x = -.5; armL.userData.el.rotation.x = -1.2; bikeGrip = true;
-      head.rotation.y = Math.max(0, Math.sin(sec * .45) - .35) * .9; body.rotation.x = .03;
+    } else if (k === 'teach') {   // teacher: writes on the board, turns to the class, explains, walks along the front of the class and back
+      const sec = Date.now() / 1000, q = teachPath(s.tt || 0), toBoard = Math.abs(Math.sin(q.psi / 2)) < .25, wv = Math.sin(sec * 2.3);
+      gymYaw = q.psi;
+      if (toBoard) { armIK(armR, .42 + .03 * Math.sin(sec * 1.1), 1.52 + .07 * wv); armL.rotation.x = -.5; armL.userData.el.rotation.x = -1.2; }   // writing, book in the left hand
+      else { armR.rotation.x = -.95 + .3 * Math.sin(sec * 1.7); armR.userData.el.rotation.x = -.7; armR.rotation.y = -.25; armL.rotation.x = -.5; armL.userData.el.rotation.x = -1.2; }   // explaining with an open hand
+      if (q.walk) { sf = .8; phase += dt * 6.5; const sw = Math.sin(phase) * .5; legL.rotation.x = sw; legR.rotation.x = -sw; body.position.y = Math.abs(Math.cos(phase)) * .02; if (!toBoard) armR.rotation.x = -.35 + sw * .3; }
+      bikeGrip = true; head.rotation.y = toBoard ? 0 : Math.sin(sec * .8) * .35; body.rotation.x = .03;
     } else if (k === 'pull') {    // hanging from the bar, pulling up
       const u = (Math.sin(t * 1.6) + 1) / 2;
       armL.rotation.x = armR.rotation.x = -2.95; armL.userData.el.rotation.x = armR.userData.el.rotation.x = -1.7 * u; bikeGrip = true;
@@ -533,7 +547,7 @@ export function createCharacter({ THREE, scene, doors, cols, player, FL, STEP, k
     if (cup && cup.visible && !d.hug && !d.swim && !s) { if (rig) mouth(0); else armR.rotation.x = -1.0; }   // holding something: keep the arm raised
     if (cradle && !d.hug && !d.swim && !s) cradlePose();   // carrying the baby
     if (phoneUp && !d.hug && !d.swim && !s) { armL.rotation.x = -.7; armL.userData.el.rotation.x = -1.5; armL.rotation.z = armZ0[0] + .35; head.rotation.x = .2; }   // looking at the phone
-    g.rotation.y = ang;
+    g.rotation.y = ang + gymYaw;
   }
 
   /* ---- 3D model driver ---- */
