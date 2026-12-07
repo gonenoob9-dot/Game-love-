@@ -102,3 +102,6 @@ The club equipment is usable: treadmills (run, the belt stripes move), spin bike
 
 ### Phase 4b – real boxing at the bag
 Bare fists (no gloves). One shared combination loop on the wall clock (`boxAt` in `npc.js`): jab, cross (hips + shoulders turn through, `st.twist` in `glbrig.js`), lead uppercut, with the guard held at the chin in between; hands are placed by `armIK`. The bag (`boxBagAngle`) is knocked back by every landed punch, on the same clock, so every screen sees the same fight.
+
+## Phase 4c — mat exercises (fitness club entrance)
+The three mats are stations: red = squat, blue = sit-up, green = push-up. Each is a seat-like spot `{ type:'gym', gk:'squat'|'situp'|'pushup' }` appended after every earlier spot (no seat index shifts), so the existing seat sync (anim `sit` + seat index) shows it to everyone. The repetition runs on the wall clock (`matRep` in npc.js), so all screens agree. All clients must refresh to the same version.

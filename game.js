@@ -3,7 +3,7 @@ import { PointerLockControls } from 'three/addons/controls/PointerLockControls.j
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import { createGlbRig } from './glbrig.js';
-import { createCharacter, boxBagAngle } from './npc.js';
+import { createCharacter, boxBagAngle, matRep } from './npc.js';
 import bannerData from './banner-data.js';
 import { AVATARS } from './avatars.js';
 import cryData from './cry-data.js';
@@ -1056,7 +1056,7 @@ function sitDown(s) {
   camera.rotation.set(s.type === 'sleep' ? 1.0 : 0, s.yaw, 0);
   $('sleepFade').classList.toggle('show', s.type === 'sleep');
   if (s.type === 'sit') startEating(s);                              // food on the table? start eating
-  if (s.type === 'gym') toast(({ run: '🏃 កំពុងរត់លើម៉ាស៊ីន', bike: '🚴 កំពុងជិះកង់ហាត់', curl: '💪 លើកដុំដែក', press: '🏋️ លើកបារដែក', punch: '🥊 វាយបាវខ្សាច់', pull: '🧗 ទាញខ្លួនលើរបារ' })[s.gk] + ' — រុញ joystick ឬលោត ដើម្បីឈប់');
+  if (s.type === 'gym') toast(({ run: '🏃 កំពុងរត់លើម៉ាស៊ីន', bike: '🚴 កំពុងជិះកង់ហាត់', curl: '💪 លើកដុំដែក', press: '🏋️ លើកបារដែក', punch: '🥊 វាយបាវខ្សាច់', pull: '🧗 ទាញខ្លួនលើរបារ', pushup: '💪 Push-up លើកម្រាល', situp: '🔥 Sit-up លើកម្រាល', squat: '🦵 Squat លើកម្រាល' })[s.gk] + ' — រុញ joystick ឬលោត ដើម្បីឈប់');
 }
 function standUp() {
   const s = seat; seat = null; s.taken = null;
@@ -2197,6 +2197,14 @@ const parkAnims = []; let parkT = 0; function parkStep(dt) { parkT += dt; for (c
     for (const o of [-0.5, 0.5]) sitSpot(bx + o, 212, 0, 0, bx + o, 210.8, null);
   }
   [[-168, 222], [-104, 222], [-168, 240], [-104, 240], [-136, 250], [-150, 250], [-122, 250]].forEach(([x, z], i) => tree(x, z, 1 + (i % 3) * 0.1));
+  // ---- the three mats by the entrance are stations too (added last, so no earlier seat index shifts): red = squat, blue = sit-up, green = push-up ----
+  // The camera spot (x, z) is where the head is; the body is shifted from it in npc.js (gymPose), and 'eye' follows the repetition on the same wall clock.
+  const mats = [
+    { kind: 'squat', x: -139.5, z: 230.5, eye: u => EYE - 0.45 * u - 0.2 },
+    { kind: 'situp', x: -136, z: 230.0, eye: u => 0.3 + 0.55 * u },
+    { kind: 'pushup', x: -132.5, z: 230.75, eye: u => 0.75 - 0.4 * u },
+  ].map(m => { const sp = gymSpot(m.kind, m.x, m.z, 0.06, Math.PI, m.x, 228.6, false); sp.px = m.x; sp.pz = 230.5; sp.r = 1.4; return { ...m, sp }; });
+  parkAnims.push(dt => { const sec = Date.now() / 1000; for (const m of mats) if (m.sp.taken) m.sp.eye = m.eye(matRep(m.kind, sec)); });
 }
 
 /* ---- car & moto shop: buy a vehicle (Buy -> Car/Moto -> pick -> confirm) ---- */

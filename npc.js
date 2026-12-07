@@ -8,6 +8,13 @@ import { createGlbRig } from './glbrig.js';
    J = jab (lead hand), X = cross (rear hand, hips + shoulders turn through), U = lead uppercut. Each punch lasts BOX_D seconds. */
 const BOX = [[0, 'J'], [.4, 'X'], [1.1, 'J'], [1.4, 'J'], [1.75, 'X'], [2.5, 'J'], [2.85, 'X'], [3.2, 'U'], [3.6, 'X']], BOX_P = 4.3, BOX_D = .3;
 const sstep = x => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); };
+/* mat exercises (push-up / sit-up / squat): one repetition cycle on the wall clock, so every screen shows the same moment.
+   Returns 0..1: 0 = start position (arms straight / lying / standing), 1 = end position (chest down / sitting up / deep squat). */
+const MAT_P = { pushup: 2.4, situp: 3.0, squat: 3.4 };
+export function matRep(kind, sec) {
+  const P = MAT_P[kind] || 3, u = (1 - Math.cos(2 * Math.PI * sec / P)) / 2;
+  return sstep((u - .08) / .84);   // short hold at both ends
+}
 export function boxAt(sec) {
   const s = ((sec % BOX_P) + BOX_P) % BOX_P;
   for (const [t0, k] of BOX) {
@@ -405,6 +412,7 @@ export function createCharacter({ THREE, scene, doors, cols, player, FL, STEP, k
   }
   function gymPose(dt, s) {
     const k = s.gk; gymShow(k);
+    armL.rotation.y = armR.rotation.y = 0; g.rotation.x = 0; let off = 0;   // off: the station's camera spot is not where the feet / hips are (lying poses), shift the body along its facing
     legs.forEach(l => l.rotation.x = 0); shins.forEach(x => x.rotation.x = 0); armL.rotation.x = armR.rotation.x = 0; armL.userData.el.rotation.x = armR.userData.el.rotation.x = 0;
     body.rotation.x = 0; body.position.y = 0; head.rotation.x = 0; head.rotation.y = 0; bikeGrip = false; bikeTilt = 0; bikeAbd = 0; sf = 0;
     let lift = 0;
@@ -434,12 +442,29 @@ export function createCharacter({ THREE, scene, doors, cols, player, FL, STEP, k
       armIK(armL, L[0], L[1]); armIK(armR, R[0], R[1]);
       legL.rotation.x = .3 + .03 * bob; legR.rotation.x = -.3 - .03 * bob; shins[0].rotation.x = .2; shins[1].rotation.x = .3;   // lead foot forward, knees soft
       bikeGrip = true;
+    } else if (k === 'pushup') {  // push-up: plank pivoting on the toes, hands fixed on the mat (arm joints solved so they stay there)
+      const u = matRep('pushup', Date.now() / 1000), gm = rig && rig.armGeom ? rig.armGeom : { sh: 1.4, lu: .31, lf: .27 }, L = gm.sh, reach = gm.lu + gm.lf + .08;
+      const th0 = Math.acos(Math.min(.92, (reach - .03) / L)), th1 = Math.acos(Math.min(.5, .27 / L)), th = th0 + (th1 - th0) * u, D0 = L * Math.sin(th0), yoff = .2;
+      g.rotation.x = th; legL.rotation.x = legR.rotation.x = 0;
+      const ty = -yoff * Math.cos(th) + D0 * Math.sin(th), tz = yoff * Math.sin(th) + D0 * Math.cos(th);
+      armIK(armL, tz, ty); armIK(armR, tz, ty); head.rotation.x = -.85; bikeGrip = true; lift = yoff; off = -1.2;
+    } else if (k === 'situp') {   // sit-up: on the back, knees up and feet flat, hands crossed on the chest, back curls up toward the knees
+      const q = matRep('situp', Date.now() / 1000);
+      g.rotation.x = -Math.PI / 2; legs.forEach(l => l.rotation.x = -1.15); shins.forEach(x => x.rotation.x = 2.1);
+      bikeTilt = 1.15 * q; head.rotation.x = .3 * q; lift = .14; off = hipH + .5;
+      armL.rotation.x = armR.rotation.x = -.75; armL.userData.el.rotation.x = armR.userData.el.rotation.x = -2.1; armL.rotation.y = .45; armR.rotation.y = -.45; bikeGrip = true;
+    } else if (k === 'squat') {   // bodyweight squat: hips down and back, knees bend, back leans, arms reach forward for balance
+      const e = matRep('squat', Date.now() / 1000), al = 1.45 * e, ga = .5 * e;
+      legs.forEach(l => l.rotation.x = -al); shins.forEach(x => x.rotation.x = al - ga);
+      body.position.y = (hipH - .05) / 2 * (Math.cos(al) + Math.cos(ga)) + .05 - hipH;
+      bikeTilt = .5 * e; bikeAbd = .1 * e; head.rotation.x = -.25 * e; armL.rotation.x = armR.rotation.x = -1.45 * e; bikeGrip = true;
     } else if (k === 'pull') {    // hanging from the bar, pulling up
       const u = (Math.sin(t * 1.6) + 1) / 2;
       armL.rotation.x = armR.rotation.x = -2.95; armL.userData.el.rotation.x = armR.userData.el.rotation.x = -1.7 * u; bikeGrip = true;
       legL.rotation.x = .12 + Math.sin(t * 1.6) * .08; legR.rotation.x = .12 + Math.sin(t * 1.6) * .08; shins.forEach(x => x.rotation.x = .5); lift = .5 * u;
     }
     g.position.y = s.by + lift;
+    if (off) { g.position.x += Math.sin(ang) * off; g.position.z += Math.cos(ang) * off; }
   }
   function leave() {
     const s = act; resetPose(); pos.x = s.ex; pos.z = s.ez; pos.y = s.by; cur = s.node; s.taken = null; act = null;
