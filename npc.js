@@ -459,7 +459,7 @@ export function createCharacter({ THREE, scene, doors, cols, player, FL, STEP, k
       legs.forEach(l => l.rotation.x = -al); shins.forEach(x => x.rotation.x = al + ga);   // the shin bends back past the thigh angle, so the foot ends up BEHIND the knee, under the hips
       body.position.y = (hipH - .05) / 2 * (Math.cos(al) + Math.cos(ga)) + .05 - hipH;
       bikeTilt = .8 * e; bikeAbd = .1 * e; head.rotation.x = -.35 * e; bikeGrip = true;
-      armL.rotation.x = armR.rotation.x = -.15 * e; armL.userData.el.rotation.x = armR.userData.el.rotation.x = -1.45 * e; armL.rotation.y = .3 * e; armR.rotation.y = -.3 * e;   // hands clasped at the chest, like the reference video
+      armL.rotation.x = armR.rotation.x = -1.05 * e; armL.userData.el.rotation.x = armR.userData.el.rotation.x = -1.25 * e; armL.rotation.y = .4 * e; armR.rotation.y = -.4 * e;   // hands clasped at the chest, like the reference video
     } else if (k === 'pull') {    // hanging from the bar, pulling up
       const u = (Math.sin(t * 1.6) + 1) / 2;
       armL.rotation.x = armR.rotation.x = -2.95; armL.userData.el.rotation.x = armR.userData.el.rotation.x = -1.7 * u; bikeGrip = true;
