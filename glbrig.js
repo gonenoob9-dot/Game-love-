@@ -67,7 +67,7 @@ export function createGlbRig(THREE, model, { height = 1.7 } = {}) {
   /* ---------- driven bones & the ancestor whose delta they inherit ---------- */
   const driven = new Set(['Hips', 'Spine', 'Spine1', 'Spine2', 'Neck', 'Head']);
   for (const sd of side) {
-    for (const n of ['Arm', 'ForeArm', 'UpLeg', 'Leg', 'Foot']) driven.add(sd.pre + n);
+    for (const n of ['Arm', 'ForeArm', 'Hand', 'UpLeg', 'Leg', 'Foot']) driven.add(sd.pre + n);   // Hand: wrist angle (st.wrist), identity otherwise
     for (const ch of sd.fing) for (const n of ch) driven.add(n);
   }
   const inh = {};   // bone -> nearest driven ancestor of its PARENT (or null)
@@ -132,13 +132,16 @@ export function createGlbRig(THREE, model, { height = 1.7 } = {}) {
       const E = qx(T[5], el.rotation.x - bend).multiply(sd.Hf);
       D[pre + 'ForeArm'].copy(D.Spine2).multiply(Ar2).multiply(E);
 
+      D[pre + 'Hand'].copy(D[pre + 'ForeArm']);
+      if (st.wrist) D[pre + 'Hand'].multiply(T[0].setFromAxisAngle(sd.axis, st.wrist));   // st.wrist < 0: hand bent back (palm flat on the floor while the forearm points down)
+
       /* fingers: relaxed curl, or a fist while holding something */
       sd.curl += ((st.grip[i] ? 1 : 0) - sd.curl) * Math.min(1, dq * 10);
       for (const ch of sd.fing) {
         let cum = 0;
         for (let j = 0; j < 3; j++) {
           cum += RELAX[j] + (FIST[j] - RELAX[j]) * sd.curl;
-          D[ch[j]].copy(D[pre + 'ForeArm']).multiply(T[0].setFromAxisAngle(sd.axis, cum));
+          D[ch[j]].copy(D[pre + 'Hand']).multiply(T[0].setFromAxisAngle(sd.axis, cum));
         }
       }
     }
@@ -147,7 +150,7 @@ export function createGlbRig(THREE, model, { height = 1.7 } = {}) {
     for (const n of ['Hips', 'Spine', 'Spine1', 'Spine2', 'Neck', 'Head']) put(n);
     for (const sd of side) {
       const pre = sd.pre;
-      for (const n of ['Arm', 'ForeArm', 'UpLeg', 'Leg', 'Foot']) put(pre + n);
+      for (const n of ['Arm', 'ForeArm', 'Hand', 'UpLeg', 'Leg', 'Foot']) put(pre + n);
       for (const ch of sd.fing) for (const n of ch) put(n);
     }
   }

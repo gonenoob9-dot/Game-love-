@@ -362,11 +362,11 @@ export function createCharacter({ THREE, scene, doors, cols, player, FL, STEP, k
 
   /* ---- sit / sleep actions ---- */
   const drop = hipH - (rig ? .54 : .47), legs = [legL, legR], shins = [legL.userData.shin, legR.userData.shin];
-  let gymK = null, gymObjs = [], gymTwist = 0;   // gym station: what the hands / the barbell hold right now
+  let gymK = null, gymObjs = [], gymTwist = 0, gymWrist = 0;   // gym station: what the hands / the barbell hold right now
   function gymHide() { for (const o of gymObjs) o.removeFromParent(); gymObjs = []; gymK = null; }
   function resetPose() {
     if (gymK) gymHide();
-    gymTwist = 0;
+    gymTwist = 0; gymWrist = 0;
     body.position.y = 0; g.rotation.x = 0; legs.forEach(l => l.rotation.x = 0); shins.forEach(s => s.rotation.x = 0);
     armL.rotation.x = armR.rotation.x = 0; armL.userData.el.rotation.x = armR.userData.el.rotation.x = 0; armL.rotation.z = armZ0[0]; armR.rotation.z = armZ0[1]; armL.rotation.y = armR.rotation.y = 0;
     body.rotation.x = 0; head.rotation.z = 0; head.rotation.x = 0; sf = 0; bikeGrip = false; bikeTilt = 0; bikeAbd = 0;
@@ -412,7 +412,7 @@ export function createCharacter({ THREE, scene, doors, cols, player, FL, STEP, k
   }
   function gymPose(dt, s) {
     const k = s.gk; gymShow(k);
-    armL.rotation.y = armR.rotation.y = 0; g.rotation.x = 0; let off = 0;   // off: the station's camera spot is not where the feet / hips are (lying poses), shift the body along its facing
+    armL.rotation.y = armR.rotation.y = 0; g.rotation.x = 0; gymWrist = 0; let off = 0;   // off: the station's camera spot is not where the feet / hips are (lying poses), shift the body along its facing
     legs.forEach(l => l.rotation.x = 0); shins.forEach(x => x.rotation.x = 0); armL.rotation.x = armR.rotation.x = 0; armL.userData.el.rotation.x = armR.userData.el.rotation.x = 0;
     body.rotation.x = 0; body.position.y = 0; head.rotation.x = 0; head.rotation.y = 0; bikeGrip = false; bikeTilt = 0; bikeAbd = 0; sf = 0;
     let lift = 0;
@@ -447,7 +447,7 @@ export function createCharacter({ THREE, scene, doors, cols, player, FL, STEP, k
       const th0 = Math.acos(Math.min(.92, (reach - .03) / L)), th1 = Math.acos(Math.min(.5, .2 / L)), th = th0 + (th1 - th0) * u, D0 = L * Math.sin(th0), yoff = .2, dd = .07;   // dd: aim a little below the mat so the palms rest ON it (the palm point sits above the wrist)
       g.rotation.x = th; legL.rotation.x = legR.rotation.x = 0;
       const ty = -(yoff + dd) * Math.cos(th) + D0 * Math.sin(th), tz = (yoff + dd) * Math.sin(th) + D0 * Math.cos(th);
-      armIK(armL, tz, ty); armIK(armR, tz, ty); head.rotation.x = -.85; lift = yoff;   // open hands, not fists
+      armIK(armL, tz, ty); armIK(armR, tz, ty); head.rotation.x = -.85; lift = yoff; gymWrist = -1.35 + .4 * u;   // palms flat on the mat: wrist bent back while the forearm points down   // open hands, not fists
       off = -1.2;
     } else if (k === 'situp') {   // sit-up: on the back, knees up and feet flat, hands crossed on the chest, back curls up toward the knees
       const q = matRep('situp', Date.now() / 1000);
@@ -540,7 +540,7 @@ export function createCharacter({ THREE, scene, doors, cols, player, FL, STEP, k
   function rigApply(dt) {
     if (!rig || !g.visible || disposed) return;
     runS += (runT - runS) * Math.min(1, dt * 5);
-    rigSt.twist = gymTwist; rigSt.tilt = bikeTilt; rigSt.abd = bikeAbd; rigSt.armOut = bikeAbd * .5; rigSt.dt = dt; rigSt.t = t; rigSt.sf = sf; rigSt.run = runS; rigSt.swim = drvSwim;
+    rigSt.twist = gymTwist; rigSt.wrist = gymWrist; rigSt.tilt = bikeTilt; rigSt.abd = bikeAbd; rigSt.armOut = bikeAbd * .5; rigSt.dt = dt; rigSt.t = t; rigSt.sf = sf; rigSt.run = runS; rigSt.swim = drvSwim;
     rigSt.grip[0] = bikeGrip || !!phoneUp || !!(cueM && cueM.visible); rigSt.grip[1] = bikeGrip || !!(cup && cup.visible) || !!(cueM && cueM.visible);
     rig.apply(rigSt);
   }
