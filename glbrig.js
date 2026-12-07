@@ -157,5 +157,6 @@ export function createGlbRig(THREE, model, { height = 1.7 } = {}) {
     root: model, height: height, hipH: hipJoint, scale: s, apply,
     anchors: [side[0].anchor, side[1].anchor],        // hand frames (index = puppet's armL / armR)
     foreLen: [side[0].foreLen, side[1].foreLen],
+    armGeom: { sh: rP.LeftArm.y * s, lu: rP.LeftArm.distanceTo(rP.LeftForeArm) * s, lf: rP.LeftForeArm.distanceTo(rP.LeftHand) * s },   // shoulder height / upper-arm / forearm length in metres (for reaching poses)
   };
 }

@@ -378,6 +378,13 @@ export function createCharacter({ THREE, scene, doors, cols, player, FL, STEP, k
       b.position.set(0, 1.3, .2); g.add(b); gymObjs.push(b);
     }
   }
+  function armIK(arm, tz, ty) {   // two-bone reach in the body's front/up plane: put the hand (palm) at "tz" metres in front of the body and "ty" metres above the feet
+    const gm = rig && rig.armGeom ? rig.armGeom : { sh: 1.4, lu: .31, lf: .27 }, Lu = gm.lu, Lf = gm.lf + .08, dz = tz, dy = ty - gm.sh, cl = v => Math.max(-1, Math.min(1, v));
+    const d = Math.max(Math.abs(Lu - Lf) + .03, Math.min(Lu + Lf - .01, Math.hypot(dz, dy)));
+    const gam = Math.acos(cl((Lu * Lu + Lf * Lf - d * d) / (2 * Lu * Lf))), del = Math.acos(cl((Lu * Lu + d * d - Lf * Lf) / (2 * Lu * d)));
+    arm.rotation.x = -(Math.atan2(dz, -dy) - del);   // upper arm: direction of the target minus the elbow's offset (elbow ends up below the hand)
+    arm.userData.el.rotation.x = -(Math.PI - gam);   // forearm folds forward by the rest of the angle
+  }
   function gymPose(dt, s) {
     const k = s.gk; gymShow(k);
     legs.forEach(l => l.rotation.x = 0); shins.forEach(x => x.rotation.x = 0); armL.rotation.x = armR.rotation.x = 0; armL.userData.el.rotation.x = armR.userData.el.rotation.x = 0;
@@ -394,10 +401,10 @@ export function createCharacter({ THREE, scene, doors, cols, player, FL, STEP, k
       const p = t * 2.6;
       for (let i = 0; i < 2; i++) { const a = i ? armR : armL; a.rotation.x = -.12; a.userData.el.rotation.x = -(.2 + 1.75 * (Math.sin(p + i * Math.PI) + 1) / 2); }
       bikeGrip = true; head.rotation.x = .05;
-    } else if (k === 'press') {   // barbell overhead press
-      const u = (Math.sin(t * 2) + 1) / 2;
-      armL.rotation.x = armR.rotation.x = -(.55 + 2.35 * u); armL.userData.el.rotation.x = armR.userData.el.rotation.x = -1.9 * (1 - u); bikeGrip = true; body.rotation.x = -.05 * u;
-      const bar = gymObjs[0]; if (bar) bar.position.set(0, 1.28 + .72 * u, .22);
+    } else if (k === 'press') {   // barbell overhead press: the hands follow the bar (arm joints solved so the palms stay on it)
+      const u = Math.sin(t * 2) * .5 + .5, e = u * u * (3 - 2 * u), Y = 1.36 + .66 * e, Z = .25 - .17 * e;   // up past the face: the bar moves back over the head
+      armIK(armL, Z, Y); armIK(armR, Z, Y); bikeGrip = true; body.rotation.x = -.04 * e; head.rotation.x = -.1 * e;
+      const bar = gymObjs[0]; if (bar) bar.position.set(0, Y, Z);
     } else if (k === 'punch') {   // jab - cross at the bag
       const p = t * 5.5, jl = Math.max(0, Math.sin(p)), jr = Math.max(0, -Math.sin(p));
       armL.rotation.x = -.9 - .65 * jl; armL.userData.el.rotation.x = -1.55 + 1.45 * jl;
