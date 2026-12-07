@@ -2132,14 +2132,19 @@ const parkAnims = []; let parkT = 0; function parkStep(dt) { parkT += dt; for (c
   // ---- gym stations: each is a seat-like spot { type:'gym', gk } so the normal seat sync shows who is using what ----
   const gymSpot = (gk, x, z, by, yaw, exX, exZ, sitting) => { spots.push({ type: 'gym', gk, px: x, pz: z, x, z, y: sitting ? by + 0.45 : by, by, eye: sitting ? 0.72 : EYE, yaw, ex: exX, ez: exZ, r: 1.3, node: null, taken: null }); return spots[spots.length - 1]; };
   // ---- spin bikes (the flywheels turn while somebody pedals) + treadmills (the belt moves while somebody runs) ----
-  const wheels = [], bikeSp = [];
+  const cranks = [], flys = [], bikeSp = [];
   for (const x of [-155, -152, -149, -146]) {
-    box(x, 0, 233.5, 0.5, 0.1, 1.1, 0x374151, true, false); box(x, 0.1, 233.9, 0.1, 0.65, 0.1, 0xdc2626, false, false);                 // base + post
-    box(x, 0.75, 233.9, 0.35, 0.08, 0.5, DARK, false, false); box(x, 1.0, 233.0, 0.5, 0.06, 0.08, METAL, false, false);                 // seat + handlebar
-    box(x, 0.1, 233.45, 0.08, 0.9, 0.08, 0xdc2626, false, false);                                                                         // handlebar post
-    const g = new THREE.Group(); g.position.set(x, 0.38, 233.1); scene.add(g);
-    const w = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.06, 14), M(0xff3b3b, 0.5)); w.rotation.z = Math.PI / 2; g.add(w);
-    const mk = new THREE.Mesh(G, mt(0xffffff)); mk.scale.set(0.08, 0.1, 0.1); mk.position.set(0.04, 0.22, 0); g.add(mk); wheels.push(g);
+    box(x, 0, 233.5, 0.5, 0.1, 1.2, 0x374151, true, false);                                                                              // base
+    box(x, 0.1, 233.95, 0.1, 0.65, 0.1, 0xdc2626, false, false); box(x, 0.75, 233.95, 0.35, 0.08, 0.5, DARK, false, false);              // seat post + saddle
+    box(x, 0.1, 233.4, 0.1, 0.98, 0.1, 0xdc2626, false, false); box(x, 1.08, 233.4, 0.55, 0.05, 0.07, METAL, false, false);               // handlebar column + bar (the hands hold this)
+    box(x, 0.35, 233.28, 0.06, 0.06, 0.7, 0x374151, false, false);                                                                        // frame between saddle post and column
+    const fw = new THREE.Group(); fw.position.set(x, 0.4, 233.2); scene.add(fw);                                                         // flywheel (turns faster than the pedals)
+    const w = new THREE.Mesh(new THREE.CylinderGeometry(0.27, 0.27, 0.06, 16), M(0xff3b3b, 0.5)); w.rotation.z = Math.PI / 2; fw.add(w);
+    const mk = new THREE.Mesh(G, mt(0xffffff)); mk.scale.set(0.08, 0.1, 0.1); mk.position.set(0.04, 0.2, 0); fw.add(mk); flys.push(fw);
+    const cg = new THREE.Group(); cg.position.set(x, 0.3, 233.62); scene.add(cg);                                                        // crank: two pedals on opposite ends
+    const arm = new THREE.Mesh(G, mt(0x9ca3af)); arm.scale.set(0.05, 0.4, 0.05); cg.add(arm);
+    for (const sg of [-1, 1]) { const pd = new THREE.Mesh(G, mt(0x111114)); pd.scale.set(0.13, 0.04, 0.17); pd.position.set(sg * 0.1, sg * 0.2, 0); cg.add(pd); }
+    cranks.push(cg);
     bikeSp.push(gymSpot('bike', x, 233.95, 0.38, 0, x, 235.3, true));
   }
   const belts = [];
@@ -2151,7 +2156,8 @@ const parkAnims = []; let parkT = 0; function parkStep(dt) { parkT += dt; for (c
     belts.push({ st, sp: gymSpot('run', x, 239.7, 0.2, Math.PI, x, 238.0, false) });
   }
   parkAnims.push(dt => {
-    for (let i = 0; i < wheels.length; i++) wheels[i].rotation.x += dt * (bikeSp[i].taken ? 12 : 0);
+    const th = Date.now() / 1000 * 7;   // same clock as the rider's legs (npc.js), so pedals and feet stay together on every screen
+    for (let i = 0; i < cranks.length; i++) if (bikeSp[i].taken) { cranks[i].rotation.x = -th; flys[i].rotation.x = -th * 2.2; }
     const now = Date.now() / 1000;
     for (const b of belts) { const on = !!b.sp.taken; b.st.forEach((m, i) => { m.visible = on; if (on) m.position.z = 240.8 - ((now * 2.4 + i * 0.4) % 1.6); }); }
   });

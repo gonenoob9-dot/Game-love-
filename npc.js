@@ -379,7 +379,7 @@ export function createCharacter({ THREE, scene, doors, cols, player, FL, STEP, k
     }
   }
   function armIK(arm, tz, ty) {   // two-bone reach in the body's front/up plane: put the hand (palm) at "tz" metres in front of the body and "ty" metres above the feet
-    const gm = rig && rig.armGeom ? rig.armGeom : { sh: 1.4, lu: .31, lf: .27 }, Lu = gm.lu, Lf = gm.lf + .08, dz = tz, dy = ty - gm.sh, cl = v => Math.max(-1, Math.min(1, v));
+    const gm = rig && rig.armGeom ? rig.armGeom : { sh: 1.4, lu: .31, lf: .27 }, Lu = gm.lu, Lf = gm.lf + .08, dz = tz, dy = ty - (gm.sh + body.position.y), cl = v => Math.max(-1, Math.min(1, v));
     const d = Math.max(Math.abs(Lu - Lf) + .03, Math.min(Lu + Lf - .01, Math.hypot(dz, dy)));
     const gam = Math.acos(cl((Lu * Lu + Lf * Lf - d * d) / (2 * Lu * Lf))), del = Math.acos(cl((Lu * Lu + d * d - Lf * Lf) / (2 * Lu * d)));
     arm.rotation.x = -(Math.atan2(dz, -dy) - del);   // upper arm: direction of the target minus the elbow's offset (elbow ends up below the hand)
@@ -393,10 +393,10 @@ export function createCharacter({ THREE, scene, doors, cols, player, FL, STEP, k
     if (k === 'run') {            // running in place on the belt
       sf = 1; phase += dt * 12; const sw = Math.sin(phase) * .85;
       legL.rotation.x = sw; legR.rotation.x = -sw; armL.rotation.x = -sw * .8; armR.rotation.x = sw * .8; body.position.y = Math.abs(Math.cos(phase)) * .035;
-    } else if (k === 'bike') {    // seated, pedalling, hands on the handlebar
-      body.position.y = -drop; const p = t * 7;
-      for (let i = 0; i < 2; i++) { legs[i].rotation.x = -1.15 + Math.sin(p + i * Math.PI) * .45; shins[i].rotation.x = 1.3 - Math.cos(p + i * Math.PI) * .6; }
-      armL.rotation.x = armR.rotation.x = -1.25; armL.userData.el.rotation.x = armR.userData.el.rotation.x = -.5; body.rotation.x = .15; bikeGrip = true; bikeTilt = .25;
+    } else if (k === 'bike') {    // seated, pedalling in step with the pedals (game.js), hands on the handlebar
+      body.position.y = -drop; body.rotation.x = .2; const th = Date.now() / 1000 * 7;
+      for (let i = 0; i < 2; i++) { const c = Math.cos(th + i * Math.PI); legs[i].rotation.x = -1.15 - .45 * c; shins[i].rotation.x = 1.3 + .55 * c; }
+      armIK(armL, .5, .74); armIK(armR, .5, .74); bikeGrip = true; bikeTilt = .2; head.rotation.x = -.15;
     } else if (k === 'curl') {    // alternating dumbbell curls
       const p = t * 2.6;
       for (let i = 0; i < 2; i++) { const a = i ? armR : armL; a.rotation.x = -.12; a.userData.el.rotation.x = -(.2 + 1.75 * (Math.sin(p + i * Math.PI) + 1) / 2); }
