@@ -4,7 +4,7 @@
  * Never trusts the client: every field is type-checked, range-checked and
  * rebuilt into a fresh object, so unknown fields (e.g. a spoofed "id") are dropped.
  */
-const WORLD = { minX: -260, maxX: 200, minZ: -285, maxZ: 150, minY: -10, maxY: 60 };   // game clamps to x -230..175, z -258..125; margin on top
+const WORLD = { minX: -260, maxX: 200, minZ: -285, maxZ: 290, minY: -10, maxY: 60 };   // game clamps to x -230..175, z -258..262; margin on top
 const ANIMS = Object.freeze(['idle', 'walk', 'run', 'jump', 'swim', 'sit', 'drive', 'ride', 'hug']);
 const CHARS = Object.freeze(['girl', 'boy']);
 const MAX_OUTFIT = 6;   // outfits 0..6 (Ny Ny has seven uniforms, G1 G1 six)

@@ -93,3 +93,6 @@ The park's ferris wheel has 8 open cabins (low walls, roof on posts) with 2 seat
 
 ### Phase 3y – school road + primary school
 The z = 60 fruit road branches to the left (toward -z) at x = 104 and runs 169 m straight to a school gate at z = -112. The compound (x 64..144, z -112..-196) has 4 classrooms (4 doors, 24 desk chairs), 6 verandah bench seats, a flag, a football pitch and a basketball court. Its doors and seats are appended after every existing one, so existing door/seat indices do not move; all players must run the same version.
+
+### Phase 3z – north road + fitness club
+The cross road at x -136 (beside the 8 Ball Pool hall, on its left) now continues north from z 123 to a forecourt at z 209 and a FITNESS CLUB (x -158..-114, z 226..244): spin bikes (turning flywheels), treadmills, benches (seats), racks, boxing ring, punching bags, mirror wall, outdoor pull-up bars. The player/vehicle clamp is z <= 262 and the server `WORLD.maxZ` is 290. Door and seats are appended after all existing ones.

@@ -807,7 +807,7 @@ box(-136, 0, 11.5, 6, 0.05, 223, ASPH, false, false);                           
 box(-136, 0, 84, 6, 0.09, 8.4, ASPH, false, false);                                            // junction patch (covers the sidewalks)
 for (let z = -98; z < 122; z += 4) if (Math.abs(z - 84) > 5) box(-136, 0.06, z, 0.15, 0.01, 1.8, WHITE, false, false);
 for (const [a, b] of [[-100, 79.8], [88.2, 123]]) for (const sx of [-1, 1]) box(-136 + sx * 3.7, 0, (a + b) / 2, 1.4, 0.07, b - a, 0xbdb8ae, false, false);
-for (const z of [122.7]) { box(-136, 0, z, 6.4, 0.9, 0.3, 0xc0392b); box(-136, 0.9, z, 6.4, 0.15, 0.3, WHITE, false); }   // dead-end barriers
+// (the old dead-end barrier at z 122.7 is gone: the road now continues north to the fitness club)
 for (let z = -94, i = 0; z < 122; z += 14, i++) {
   if (z > -80 && z < -44) continue;                                                            // keep the dealership front clear                                              // street lamps + trees along the cross road
   const sx = i % 2 ? -139.2 : -132.8, dir = sx < -136 ? 1 : -1;
@@ -1415,7 +1415,7 @@ function carStep(v, dt) {
   v.fuel = Math.max(0, v.fuel - Math.abs(v.v) * dt * v.burn * (boost ? 1.6 : 1));
   if (on && v.fuel < 0.15 && !v.warned) { v.warned = true; toast(v.fuel <= 0 ? '⛽ អស់សាំងហើយ! ទៅស្ថានីយ៍សាំងនៅចុងផ្លូវខាងកើត' : '⛽ សាំងជិតអស់ហើយ'); } else if (v.fuel > 0.3) v.warned = false;
   const hit = carResolve(v); if (hit > 0.001) v.v *= Math.max(0.2, 1 - hit * 5);
-  v.x = Math.max(-230, Math.min(175, v.x)); v.z = Math.max(-258, Math.min(125, v.z));
+  v.x = Math.max(-230, Math.min(175, v.x)); v.z = Math.max(-258, Math.min(262, v.z));
   v.spin += v.v * dt / v.wr;
   v.group.position.set(v.x, 0, v.z); v.group.rotation.y = v.h;
   v.wheels.forEach(w => { w.spin.rotation.x = v.spin; if (w.front) w.pivot.rotation.y = -v.steer; });
@@ -2090,6 +2090,81 @@ const parkAnims = []; let parkT = 0; function parkStep(dt) { parkT += dt; for (c
     const hoop = new THREE.Mesh(new THREE.TorusGeometry(0.23, 0.025, 6, 16), new THREE.MeshBasicMaterial({ color: 0xff6a00 })); hoop.rotation.x = Math.PI / 2; hoop.position.set(128.5, 2.45, zE + dir * 0.85); scene.add(hoop);
   }
   [[68, -122], [68, -150], [68, -178], [68, -192], [140, -122], [140, -186], [112, -192], [126, -184], [112, -148], [76, -128]].forEach(([x, z], i) => tree(x, z, 1 + (i % 3) * 0.1));
+}
+
+/* ================= NORTH ROAD EXTENSION + FITNESS CLUB (the cross road beside the 8 Ball Pool hall, left of it, continues on to a gym) ================= */
+// The cross road (x -139 .. -133) used to dead-end at z 123; it now runs on to a forecourt at z 209 and the FITNESS CLUB (x -158..-114, z 226..244).
+// Its door and seats are appended after every existing door / seat, so existing indices do not move.
+{
+  const RX = -136, Z0 = 123, Z1 = 209, GLOWM = new THREE.MeshBasicMaterial({ color: 0xfff2c0 });
+  box(RX, 0, (Z0 + Z1) / 2, 6, 0.05, Z1 - Z0 + 0.4, ASPH, false, false);                                 // the road
+  for (let z = 125; z < Z1 - 2; z += 4) box(RX, 0.06, z, 0.15, 0.01, 1.8, WHITE, false, false);           // dashed centre line
+  for (const sx of [-1, 1]) box(RX + sx * 3.7, 0, (Z0 + Z1) / 2, 1.4, 0.07, Z1 - Z0, 0xbdb8ae, false, false);   // sidewalks
+  for (let z = 130, i = 16; z < Z1 - 4; z += 14, i++) {                                                   // street lamps + trees (same rhythm as the rest of the cross road)
+    const sx = i % 2 ? -139.2 : -132.8, dir = sx < RX ? 1 : -1;
+    box(sx, 0, z, 0.12, 4.2, 0.12, DARK); box(sx + dir * 0.5, 4.1, z, 1.1, 0.1, 0.12, DARK, false); box(sx + dir * 0.9, 4.0, z, 0.35, 0.12, 0.25, GLOWM, false, false);
+    if (i % 2) tree(i % 4 === 1 ? -142.5 : -129.5, z + 7, 1);
+  }
+  box(-130.8, 0, 93, 0.12, 2.6, 0.12, DARK);                                                              // direction sign (seen when driving north on the cross road)
+  board(-130.8, 2.6, 93, 3.8, 1.0, labelTex([['▲ FITNESS CLUB · 130 m', 40, 40], ['💪 ក្លឹបហាត់ប្រាណ', 34, 88]], 512, 128, '#111827', '#a3e635'));
+  box(RX, 0, 217, 60, 0.02, 18, 0xcfc8bb, false, false);                                                  // forecourt x -166 .. -106, z 208 .. 226
+  for (let x = -160; x <= -112; x += 6) if (Math.abs(x - RX) > 4) box(x, 0.03, 213, 0.1, 0.01, 4, WHITE, false, false);   // parking lines
+
+  // ---- building: glass front + door on the road side (-z), mirrors on the back wall ----
+  const BX0 = -158, BX1 = -114, BZ0 = 226, BZ1 = 244, GW = M(0xdfe3ea, 0.8), FLR = 0x2b2f36;
+  wall('x', BZ0, BX0, BX1, [win(-151, 8, 0.1, 2.7), win(-142, 8, 0.1, 2.7), dr(RX, 1.8), win(-130, 8, 0.1, 2.7), win(-121, 8, 0.1, 2.7)], 0, GW);
+  wall('x', BZ1, BX0, BX1, [], 0, GW);
+  wall('z', BX0, BZ0, BZ1, [win(235, 6, 0.9, 2.3)], 0, GW); wall('z', BX1, BZ0, BZ1, [win(235, 6, 0.9, 2.3)], 0, GW);
+  box(RX, 3.0, 235, 46, 0.3, 20, M(0x1f2937, 0.6), false, false);                                         // roof
+  box(RX, 0, 235, 43.6, 0.04, 17.6, FLR, false, false);                                                   // rubber floor
+  board(RX, 3.3, BZ0 - 0.12, 22, 2.2, labelTex([['FITNESS CLUB', 92, 62], ['ក្លឹបហាត់ប្រាណ', 56, 132]], 768, 192, '#111827', '#a3e635'));
+  board(-157.8, 1.5, 235, 8, 1.6, labelTex([['NO PAIN', 70, 50], ['NO GAIN 💪', 70, 120]], 512, 160, '#7f1d1d', '#ffffff')).rotation.y = -Math.PI / 2;
+  board(-114.2, 1.5, 236, 8, 1.6, labelTex([['ហាត់រាល់ថ្ងៃ', 66, 50], ['STAY STRONG', 52, 118]], 512, 160, '#14532d', '#ffffff')).rotation.y = Math.PI / 2;
+  for (const mx of [-153.5, -144.5, -135.5, -126.5, -117.5]) box(mx, 0.4, 243.85, 8.4, 2.3, 0.05, new THREE.MeshBasicMaterial({ color: 0x9fd3e6 }), false, false);   // mirror wall
+
+  // ---- reception (left of the door), yoga mats by the entrance ----
+  box(-151, 0, 229.5, 5, 1.1, 1.0, 0x6b4f3a); box(-151, 1.1, 229.5, 5.2, 0.06, 1.2, 0xe8e1d4, false, false);
+  [[-139.5, 0xe63946], [-136, 0x2563eb], [-132.5, 0x2f9e44]].forEach(([x, c]) => box(x, 0.04, 230.5, 1.0, 0.02, 2.0, c, false, false));
+
+  // ---- spin bikes (the flywheels turn) + treadmills ----
+  const wheels = [];
+  for (const x of [-155, -152, -149, -146]) {
+    box(x, 0, 233.5, 0.5, 0.1, 1.1, 0x1f2937, true, false); box(x, 0.1, 233.9, 0.1, 0.9, 0.1, 0xdc2626, false, false);                 // base + post
+    box(x, 0.95, 233.9, 0.35, 0.08, 0.5, DARK, false, false); box(x, 1.15, 233.0, 0.5, 0.06, 0.08, METAL, false, false);                // seat + handlebar
+    const g = new THREE.Group(); g.position.set(x, 0.38, 233.1); scene.add(g);
+    const w = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.06, 14), M(0xff3b3b, 0.5)); w.rotation.z = Math.PI / 2; g.add(w);
+    const mk = new THREE.Mesh(G, mt(0xffffff)); mk.scale.set(0.08, 0.1, 0.1); mk.position.set(0.04, 0.22, 0); g.add(mk); wheels.push(g);
+  }
+  parkAnims.push(dt => { for (const g of wheels) g.rotation.x += dt * 7; });
+  for (const x of [-155, -152, -149, -146]) {
+    box(x, 0, 240, 0.85, 0.18, 1.9, 0x1f2937, true, false); box(x, 0.18, 240, 0.65, 0.02, 1.6, 0x0b0b0b, false, false);
+    box(x, 0.18, 241.1, 0.7, 1.0, 0.1, DARK, false, false); box(x, 1.1, 241.0, 0.65, 0.3, 0.15, 0x3b82f6, false, false);
+    for (const s of [-1, 1]) box(x + s * 0.42, 0.9, 240.4, 0.05, 0.05, 1.0, METAL, false, false);
+  }
+
+  // ---- weight benches (sit on them), barbells and racks ----
+  for (const bx of [-141, -131]) {
+    box(bx, 0.42, 236.5, 0.4, 0.12, 1.3, 0x1f2937, false, false); for (const s of [-0.5, 0.5]) box(bx, 0, 236.5 + s, 0.4, 0.42, 0.1, DARK, false, false);
+    for (const s of [-0.4, 0.4]) box(bx + s, 0, 238.6, 0.08, 1.3, 0.08, 0xdc2626, false, false);                                       // squat rack posts
+    box(bx, 1.3, 238.6, 1.9, 0.05, 0.05, METAL, false, false); for (const s of [-0.85, 0.85]) box(bx + s, 1.3, 238.6, 0.08, 0.4, 0.4, 0x111111, false, false);
+    sitSpot(bx, 236.2, 0, 0, bx + 1.2, 236.2, null);
+  }
+  for (let i = 0; i < 8; i++) for (const r of [0, 1]) box(-115.7 + r * 0.0, 0.8 + r * 0.45, 238.2 + i * 0.6, 0.35, 0.18, 0.22, r ? 0xdc2626 : 0x2563eb, false, false);   // dumbbells on the rack
+  box(-115.5, 0, 240.4, 0.8, 0.8, 5.4, 0x374151); box(-115.5, 0.8, 240.4, 0.8, 0.45, 5.4, 0x374151, false, false);
+
+  // ---- boxing ring + punching bags ----
+  box(-121, 0, 232.5, 7, 0.3, 7, 0x1d4ed8, false, false); blk(-121, 232.5, 7, 7, 0, 0.3);
+  for (const cx of [-124.3, -117.7]) for (const cz of [229.2, 235.8]) box(cx, 0.3, cz, 0.14, 1.4, 0.14, 0xdc2626, false, false);
+  for (let r = 0; r < 3; r++) { const y = 0.7 + r * 0.38, c = r === 1 ? 0xffffff : 0xdc2626; box(-121, y, 229.2, 6.6, 0.04, 0.04, c, false, false); box(-121, y, 235.8, 6.6, 0.04, 0.04, c, false, false); box(-124.3, y, 232.5, 0.04, 0.04, 6.6, c, false, false); box(-117.7, y, 232.5, 0.04, 0.04, 6.6, c, false, false); }
+  for (const bx of [-126, -123, -120]) { box(bx, 1.7, 241.5, 0.02, 1.3, 0.02, METAL, false, false); const bag = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 1.1, 12), M(0xb91c1c, 0.8)); bag.position.set(bx, 1.0, 241.5); bag.castShadow = true; scene.add(bag); }
+
+  // ---- outdoor workout corner on the forecourt: pull-up bars + two benches ----
+  for (const px of [-163, -159]) { for (const s of [-1, 1]) box(px + s * 1.2, 0, 215, 0.12, 2.4, 0.12, 0x1d3557); box(px, 2.3, 215, 2.5, 0.07, 0.07, METAL, false, false); box(px, 1.6, 215, 2.5, 0.06, 0.06, METAL, false, false); }
+  for (const bx of [-128, -120]) {
+    box(bx, 0.4, 212, 2.2, 0.08, 0.5, 0x8a5a2b, false, false); for (const s of [-0.9, 0.9]) box(bx + s, 0, 212, 0.1, 0.4, 0.4, DARK, false, false);
+    for (const o of [-0.5, 0.5]) sitSpot(bx + o, 212, 0, 0, bx + o, 210.8, null);
+  }
+  [[-168, 222], [-104, 222], [-168, 240], [-104, 240], [-136, 250], [-150, 250], [-122, 250]].forEach(([x, z], i) => tree(x, z, 1 + (i % 3) * 0.1));
 }
 
 /* ---- car & moto shop: buy a vehicle (Buy -> Car/Moto -> pick -> confirm) ---- */
@@ -2985,7 +3060,7 @@ function update(dt) {
   const sp = swimNow ? (keys.ShiftLeft ? 3.4 : 2.4) : wadeNow ? 2.8 : (keys.ShiftLeft ? 6.5 : 4.2), yaw = camera.rotation.y, sn = Math.sin(yaw), cs = Math.cos(yaw);
   const tx = (-sn * f + cs * s) * n * sp, tz = (-cs * f - sn * s) * n * sp, k = 1 - Math.exp(-dt * 12);
   vx += (tx - vx) * k; vz += (tz - vz) * k;
-  P.x = Math.max(-230, Math.min(175, P.x + vx * dt)); P.z = Math.max(-258, Math.min(125, P.z + vz * dt));
+  P.x = Math.max(-230, Math.min(175, P.x + vx * dt)); P.z = Math.max(-258, Math.min(262, P.z + vz * dt));
   resolve(); carPushPlayer();
 
   if (swimNow) swimStep(dt, f); else {
