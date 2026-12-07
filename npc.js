@@ -444,10 +444,10 @@ export function createCharacter({ THREE, scene, doors, cols, player, FL, STEP, k
       bikeGrip = true;
     } else if (k === 'pushup') {  // push-up: plank pivoting on the toes, hands fixed on the mat (arm joints solved so they stay there)
       const u = matRep('pushup', Date.now() / 1000), gm = rig && rig.armGeom ? rig.armGeom : { sh: 1.4, lu: .31, lf: .27 }, L = gm.sh, reach = gm.lu + gm.lf + .08;
-      const th0 = Math.acos(Math.min(.92, (reach - .03) / L)), th1 = Math.acos(Math.min(.5, .2 / L)), th = th0 + (th1 - th0) * u, D0 = L * Math.sin(th0), yoff = .2, dd = .07;   // dd: aim a little below the mat so the palms rest ON it (the palm point sits above the wrist)
+      const th0 = Math.acos(Math.min(.92, (reach - .03) / L)), th1 = Math.acos(Math.min(.5, .2 / L)), th = th0 + (th1 - th0) * u, D0 = L * Math.sin(th0), yoff = .2, dd = .08;   // dd: aim a little below the mat so the palms rest ON it (the palm point sits above the wrist)
       g.rotation.x = th; legL.rotation.x = legR.rotation.x = 0;
       const ty = -(yoff + dd) * Math.cos(th) + D0 * Math.sin(th), tz = (yoff + dd) * Math.sin(th) + D0 * Math.cos(th);
-      armIK(armL, tz, ty); armIK(armR, tz, ty); head.rotation.x = -.85; lift = yoff; gymWrist = -1.35 + .4 * u;   // palms flat on the mat: wrist bent back while the forearm points down   // open hands, not fists
+      armIK(armL, tz, ty); armIK(armR, tz, ty); head.rotation.x = -.85; lift = yoff; bikeGrip = true;   // fists on the mat (flat hands floated above it, so the wrist bend is kept in glbrig but unused)   // open hands, not fists
       off = -1.2;
     } else if (k === 'situp') {   // sit-up: on the back, knees up and feet flat, hands crossed on the chest, back curls up toward the knees
       const q = matRep('situp', Date.now() / 1000);
