@@ -444,20 +444,21 @@ export function createCharacter({ THREE, scene, doors, cols, player, FL, STEP, k
       bikeGrip = true;
     } else if (k === 'pushup') {  // push-up: plank pivoting on the toes, hands fixed on the mat (arm joints solved so they stay there)
       const u = matRep('pushup', Date.now() / 1000), gm = rig && rig.armGeom ? rig.armGeom : { sh: 1.4, lu: .31, lf: .27 }, L = gm.sh, reach = gm.lu + gm.lf + .08;
-      const th0 = Math.acos(Math.min(.92, (reach - .03) / L)), th1 = Math.acos(Math.min(.5, .27 / L)), th = th0 + (th1 - th0) * u, D0 = L * Math.sin(th0), yoff = .2;
+      const th0 = Math.acos(Math.min(.92, (reach - .03) / L)), th1 = Math.acos(Math.min(.5, .2 / L)), th = th0 + (th1 - th0) * u, D0 = L * Math.sin(th0), yoff = .2, dd = .07;   // dd: aim a little below the mat so the palms rest ON it (the palm point sits above the wrist)
       g.rotation.x = th; legL.rotation.x = legR.rotation.x = 0;
-      const ty = -yoff * Math.cos(th) + D0 * Math.sin(th), tz = yoff * Math.sin(th) + D0 * Math.cos(th);
-      armIK(armL, tz, ty); armIK(armR, tz, ty); head.rotation.x = -.85; bikeGrip = true; lift = yoff; off = -1.2;
+      const ty = -(yoff + dd) * Math.cos(th) + D0 * Math.sin(th), tz = (yoff + dd) * Math.sin(th) + D0 * Math.cos(th);
+      armIK(armL, tz, ty); armIK(armR, tz, ty); head.rotation.x = -.85; lift = yoff;   // open hands, not fists
+      off = -1.2;
     } else if (k === 'situp') {   // sit-up: on the back, knees up and feet flat, hands crossed on the chest, back curls up toward the knees
       const q = matRep('situp', Date.now() / 1000);
       g.rotation.x = -Math.PI / 2; legs.forEach(l => l.rotation.x = -1.15); shins.forEach(x => x.rotation.x = 2.1);
       bikeTilt = 1.15 * q; head.rotation.x = .3 * q; lift = .14; off = hipH + .5;
       armL.rotation.x = armR.rotation.x = -.75; armL.userData.el.rotation.x = armR.userData.el.rotation.x = -2.1; armL.rotation.y = .45; armR.rotation.y = -.45; bikeGrip = true;
     } else if (k === 'squat') {   // bodyweight squat: hips down and back, knees bend, back leans, arms reach forward for balance
-      const e = matRep('squat', Date.now() / 1000), al = 1.45 * e, ga = .5 * e;
+      const e = matRep('squat', Date.now() / 1000), al = 1.3 * e, ga = .8 * e;   // shins lean forward nearly as far as the thighs drop: the hips stay close above the feet (no 'sitting on a chair')
       legs.forEach(l => l.rotation.x = -al); shins.forEach(x => x.rotation.x = al - ga);
       body.position.y = (hipH - .05) / 2 * (Math.cos(al) + Math.cos(ga)) + .05 - hipH;
-      bikeTilt = .5 * e; bikeAbd = .1 * e; head.rotation.x = -.25 * e; armL.rotation.x = armR.rotation.x = -1.45 * e; bikeGrip = true;
+      bikeTilt = .8 * e; bikeAbd = .1 * e; head.rotation.x = -.35 * e; armL.rotation.x = armR.rotation.x = -1.45 * e; bikeGrip = true;
     } else if (k === 'pull') {    // hanging from the bar, pulling up
       const u = (Math.sin(t * 1.6) + 1) / 2;
       armL.rotation.x = armR.rotation.x = -2.95; armL.userData.el.rotation.x = armR.userData.el.rotation.x = -1.7 * u; bikeGrip = true;
