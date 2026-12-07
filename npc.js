@@ -406,10 +406,10 @@ export function createCharacter({ THREE, scene, doors, cols, player, FL, STEP, k
       armIK(armL, Z, Y); armIK(armR, Z, Y); bikeGrip = true; body.rotation.x = -.04 * e; head.rotation.x = -.1 * e;
       const bar = gymObjs[0]; if (bar) bar.position.set(0, Y, Z);
     } else if (k === 'punch') {   // jab - cross at the bag
-      const p = t * 5.5, jl = Math.max(0, Math.sin(p)), jr = Math.max(0, -Math.sin(p));
+      const p = Date.now() / 1000 * 5.5, jl = Math.max(0, Math.sin(p)), jr = Math.max(0, -Math.sin(p));   // wall-clock rhythm: the bag (game.js) is hit in step
       armL.rotation.x = -.9 - .65 * jl; armL.userData.el.rotation.x = -1.55 + 1.45 * jl;
       armR.rotation.x = -.9 - .65 * jr; armR.userData.el.rotation.x = -1.55 + 1.45 * jr;
-      legL.rotation.x = .25; legR.rotation.x = -.25; body.position.y = -Math.abs(Math.sin(p * 2)) * .03; bikeGrip = true;
+      legL.rotation.x = .3; legR.rotation.x = -.3; body.position.y = -Math.abs(Math.sin(p)) * .03; body.rotation.x = .08 + .05 * Math.abs(Math.sin(p)); bikeGrip = true;
     } else if (k === 'pull') {    // hanging from the bar, pulling up
       const u = (Math.sin(t * 1.6) + 1) / 2;
       armL.rotation.x = armR.rotation.x = -2.95; armL.userData.el.rotation.x = armR.userData.el.rotation.x = -1.7 * u; bikeGrip = true;

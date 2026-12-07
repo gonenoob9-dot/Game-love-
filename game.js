@@ -2175,12 +2175,14 @@ const parkAnims = []; let parkT = 0; function parkStep(dt) { parkT += dt; for (c
   for (let r = 0; r < 3; r++) { const y = 0.7 + r * 0.38, c = r === 1 ? 0xffffff : 0xdc2626; box(-121, y, 229.2, 6.6, 0.04, 0.04, c, false, false); box(-121, y, 235.8, 6.6, 0.04, 0.04, c, false, false); box(-124.3, y, 232.5, 0.04, 0.04, 6.6, c, false, false); box(-117.7, y, 232.5, 0.04, 0.04, 6.6, c, false, false); }
   const bags = [];
   for (const bx of [-126, -123, -120]) {
-    box(bx, 1.7, 241.5, 0.02, 0.2, 0.02, METAL, false, false);
-    const pv = new THREE.Group(); pv.position.set(bx, 1.65, 241.5); scene.add(pv);
-    const bag = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 1.1, 12), M(0xb91c1c, 0.8)); bag.position.y = -0.7; bag.castShadow = true; pv.add(bag);
-    bags.push({ pv, sp: gymSpot('punch', bx, 240.4, 0.04, Math.PI, bx, 238.9, false), amp: 0 });
+    box(bx, 1.95, 241.5, 0.03, 1.05, 0.03, METAL, false, false); box(bx, 2.95, 241.5, 0.4, 0.06, 0.4, DARK, false, false);          // chain up to the ceiling bracket
+    const pv = new THREE.Group(); pv.position.set(bx, 1.95, 241.5); scene.add(pv);                                                    // the bag hangs from its top
+    const bag = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.25, 1.2, 14), M(0xb91c1c, 0.8)); bag.position.y = -0.65; bag.castShadow = true; pv.add(bag);
+    const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.25, 0.1, 14), M(0x111114, 0.6)); cap.position.y = -0.03; pv.add(cap);
+    bags.push({ pv, sp: gymSpot('punch', bx, 240.35, 0.04, Math.PI, bx, 238.9, false), amp: 0 });
   }
-  parkAnims.push(dt => { const now = Date.now() / 1000; for (const b of bags) { b.amp += ((b.sp.taken ? 0.2 : 0) - b.amp) * Math.min(1, dt * 3); b.pv.rotation.x = b.amp * Math.sin(now * 11); } });   // the bag sways while somebody punches it
+  // the bag is knocked away by every punch: same wall-clock rhythm as the boxer's jabs (npc.js), so every screen shows hits and swing together
+  parkAnims.push(dt => { const p = Date.now() / 1000 * 5.5; for (const b of bags) { b.amp += ((b.sp.taken ? 0.22 : 0) - b.amp) * Math.min(1, dt * 4); b.pv.rotation.x = -b.amp * Math.abs(Math.sin(p)); } });
 
   // ---- outdoor workout corner on the forecourt: pull-up bars + two benches ----
   for (const px of [-163, -159]) { for (const s of [-1, 1]) box(px + s * 1.2, 0, 215, 0.12, 2.4, 0.12, 0x1d3557); box(px, 2.3, 215, 2.5, 0.07, 0.07, METAL, false, false); box(px, 1.6, 215, 2.5, 0.06, 0.06, METAL, false, false); gymSpot('pull', px, 215, 0.3, 0, px, 213.2, false); }
