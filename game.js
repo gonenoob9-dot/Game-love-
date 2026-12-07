@@ -1056,7 +1056,7 @@ function sitDown(s) {
   camera.rotation.set(s.type === 'sleep' ? 1.0 : 0, s.yaw, 0);
   $('sleepFade').classList.toggle('show', s.type === 'sleep');
   if (s.type === 'sit') startEating(s);                              // food on the table? start eating
-  if (s.type === 'gym') toast(({ run: '🏃 កំពុងរត់លើម៉ាស៊ីន', bike: '🚴 កំពុងជិះកង់ហាត់', curl: '💪 លើកដុំដែក', press: '🏋️ លើកបារដែក', punch: '🥊 វាយបាវខ្សាច់', pull: '🧗 ទាញខ្លួនលើរបារ', pushup: '💪 Push-up លើកម្រាល', situp: '🔥 Sit-up លើកម្រាល', squat: '🦵 Squat លើកម្រាល' })[s.gk] + ' — រុញ joystick ឬលោត ដើម្បីឈប់');
+  if (s.type === 'gym') toast(({ run: '🏃 កំពុងរត់លើម៉ាស៊ីន', bike: '🚴 កំពុងជិះកង់ហាត់', curl: '💪 លើកដុំដែក', press: '🏋️ លើកបារដែក', punch: '🥊 វាយបាវខ្សាច់', pull: '🧗 ទាញខ្លួនលើរបារ', teach: '👩‍🏫 កំពុងបង្រៀន ២ នាទី ទទួលបាន $20',pushup: '💪 Push-up លើកម្រាល', situp: '🔥 Sit-up លើកម្រាល', squat: '🦵 Squat លើកម្រាល' })[s.gk] + ' — រុញ joystick ឬលោត ដើម្បីឈប់');
 }
 function standUp() {
   const s = seat; seat = null; s.taken = null;
@@ -1080,11 +1080,12 @@ function rideStep() {
   if (v.bike) { const s = rideSeatFor(v); P.x = s.x; P.z = s.z; camera.position.set(s.x - (tps ? 0 : sn * 0.3), 1.5 + (v.seatBy ? v.seatBy - 0.28 : 0) - (v.sport ? 0.15 : 0), s.z - (tps ? 0 : cs * 0.3)); }
   else { P.x = v.x - cs * 0.4 + sn * 0.1; P.z = v.z + sn * 0.4 + cs * 0.1; camera.position.set(P.x, tps ? 1.6 + (v.eyeH ? 0.6 : 0) : (v.eyeH || 1.15), P.z); }
 }
-const toggleSeat = () => { if (hug) return; if (riding) exitRide(); else if (driving) exitCar(); else if (!nearVeh() && nearRide()) startRide(nearRide()); else if (seat) { if (canStand(seat)) standUp(); else wheelHint(); } else if (nearVeh()) enterCar(nearVeh()); else { const s = nearSpot(); if (s) sitDown(s); } };
-const canStand = s => !s.wheel || s.by < 1.5;   // ferris wheel: only get off when the cabin is near the ground
+const toggleSeat = () => { if (hug) return; if (riding) exitRide(); else if (driving) exitCar(); else if (!nearVeh() && nearRide()) startRide(nearRide()); else if (seat) { if (seat.gk === 'teach' || canStand(seat)) standUp(); else wheelHint(); } else if (nearVeh()) enterCar(nearVeh()); else { const s = nearSpot(); if (s) sitDown(s); } };
+const canStand = s => s.gk === 'teach' ? false : (!s.wheel || s.by < 1.5);   // a teacher keeps teaching until the Use button is pressed (joystick does not stop the lesson)   // ferris wheel: only get off when the cabin is near the ground
+let teachHintT = 0; const teachHint = () => { const n = performance.now(); if (n - teachHintT > 2500) { teachHintT = n; toast('👩‍🏫 កំពុងបង្រៀន — ចុចប៊ូតុង បញ្ឈប់បង្រៀន ដើម្បីឈប់ (គ្មានប្រាក់)'); } };
 let wheelHintT = 0; const wheelHint = () => { const n = performance.now(); if (n - wheelHintT > 2500) { wheelHintT = n; toast('🎡 រង់ចាំកាប៊ីនចុះមកជិតដី សឹមចុះបាន'); } };
 function seatStep(dt) {
-  if (keys.KeyW || keys.KeyS || keys.KeyA || keys.KeyD || jumpReq || Math.hypot(joy.x, joy.y) > .5) { jumpReq = false; if (canStand(seat)) { standUp(); return; } wheelHint(); }
+  if (keys.KeyW || keys.KeyS || keys.KeyA || keys.KeyD || jumpReq || Math.hypot(joy.x, joy.y) > .5) { jumpReq = false; if (canStand(seat)) { standUp(); return; } if (seat.gk === 'teach') teachHint(); else wheelHint(); }
   P.x = seat.x; P.z = seat.z; P.y = seat.by;
   eyeY += (seat.y + seat.eye - eyeY) * (1 - Math.exp(-dt * 6));
   camera.position.set(P.x, eyeY + (seat.type === 'sleep' ? Math.sin(performance.now() / 1500) * .012 : 0), P.z);
@@ -2010,6 +2011,7 @@ const parkAnims = []; let parkT = 0; function parkStep(dt) { parkT += dt; for (c
   [[-178, -210], [-178, -232], [-178, -248], [-150, -248], [-122, -250], [-92, -250], [-92, -232], [-120, -206], [-150, -206], [-186, -222], [-170, -206], [-100, -206], [-130, -250], [-148, -232], [-124, -232], [-84, -222]].forEach(([x, z], i) => tree(x, z, 1 + (i % 4) * 0.12));
 }
 
+const schoolRooms = [];   // { cx, seats } per classroom: the student desks (spot objects), used by the teaching lesson
 /* ================= SCHOOL ROAD (the z = 60 fruit road branches off to the left, runs straight on) + PRIMARY SCHOOL ================= */
 // Branch at x = 104 (6 m road, x 101..107) leaving the fruit road to the left (toward -z) and running 169 m to the school gate at z = -112.
 // School compound x 64..144, z -112 .. -196: 4 classrooms (desks you can sit at), verandah with benches, flag, football pitch and basketball court.
@@ -2052,6 +2054,7 @@ const parkAnims = []; let parkT = 0; function parkStep(dt) { parkT += dt; for (c
   board(104, 3.05, -119.5, 18, 1.6, labelTex([['សាលាបឋមសិក្សា', 64, 56], ['PRIMARY SCHOOL', 42, 112]], 768, 160, '#14315c', '#ffd43b')).rotation.y = Math.PI;
   const WD2 = 0x8a5a2b, boards = [['ក ខ គ ឃ ង', 'អក្សរខ្មែរ'], ['1 2 3 4 5', 'Math · គណិត'], ['A B C D E', 'English'], ['១ ២ ៣ ៤ ៥', 'លេខខ្មែរ']];
   cxs.forEach((cx, ri) => {
+    const sp0 = spots.length;
     board(cx, 1.0, BZ0 + 0.12, 5, 1.4, labelTex([[boards[ri][0], 84, 62], [boards[ri][1], 40, 118]], 512, 160, '#1f3d2b', '#ffffff')).rotation.y = Math.PI;   // blackboard (faces the room)
     box(cx, 0, -133.3, 1.8, 0.75, 0.7, 0x6b4f3a);                                                        // teacher's desk
     for (let r = 0; r < 3; r++) for (const dx of [-2.2, 2.2]) {                                           // 6 student desks + chairs you can sit on
@@ -2060,6 +2063,7 @@ const parkAnims = []; let parkT = 0; function parkStep(dt) { parkT += dt; for (c
       box(x, 0, z + 0.85, 0.5, 0.42, 0.5, 0x2563eb, false, false); box(x, 0.42, z + 1.08, 0.5, 0.45, 0.06, 0x2563eb, false, false);
       sitSpot(x, z + 0.85, 0, 0, x + (dx > 0 ? 1.4 : -1.4), z + 0.85, null);
     }
+    schoolRooms.push({ cx, seats: spots.slice(sp0) });
   });
   for (const bx of [96, 108, 120]) {                                                                      // benches on the verandah (seats face the yard)
     box(bx, 0.4, -122.8, 2.2, 0.08, 0.5, WD2, false, false); for (const s of [-0.9, 0.9]) box(bx + s, 0, -122.8, 0.1, 0.4, 0.4, DARK, false, false);
@@ -2205,6 +2209,49 @@ const parkAnims = []; let parkT = 0; function parkStep(dt) { parkT += dt; for (c
     { kind: 'pushup', x: -132.5, z: 230.75, eye: u => 0.75 - 0.4 * u },
   ].map(m => { const sp = gymSpot(m.kind, m.x, m.z, 0.06, Math.PI, m.x, 228.6, false); sp.px = m.x; sp.pz = 230.5; sp.r = 1.4; return { ...m, sp }; });
   parkAnims.push(dt => { const sec = Date.now() / 1000; for (const m of mats) if (m.sp.taken) m.sp.eye = m.eye(matRep(m.kind, sec)); });
+
+  // ---- TEACHING (school): stand at the blackboard of a classroom and press "បើកបង្រៀន". 6 students walk in from the gate, sit at the desks, the lesson
+  // lasts 2 minutes, they walk out and the teacher earns $20. The teacher's place is a seat-like spot (appended last, like the mats), so everybody sees who teaches;
+  // every screen runs its own students from "the teacher spot is taken", which keeps all screens in step without any new network message. ----
+  const LESSON_SEC = 120, LESSON_PAY = 2000;
+  const lessons = schoolRooms.map(r => {
+    const sp = gymSpot('teach', r.cx + 1.8, -133.4, 0, 0, r.cx + 1.8, -130.6, false); sp.r = 1.9;
+    return { r, sp, on: false, t: 0, kids: [], over: false };
+  });
+  function lessonStart(L) {
+    L.on = true; L.t = 0; L.over = false; L.kids = [];
+    const cx = L.r.cx, door = doors.find(d => Math.abs(d.pos.x - (cx + 4)) < 0.3 && Math.abs(d.pos.z + 124) < 0.3), free = L.r.seats.filter(s => !s.taken);
+    free.slice(0, 6).forEach((seat, i) => {
+      const kind = i % 2 ? 'boy' : 'girl', left = seat.ex < cx, look = LOOKS[kind][i % LOOKS[kind].length], nm = NAMES[kind][i % NAMES[kind].length];
+      const c = createCharacter({ ...common, kind, name: nm, look, at: [104 + (i - 2.5) * 0.7, -112.5] });
+      const inD = [{ x: cx + 4, z: -118 }, { x: cx + 4, z: -122.6, door }, { x: cx + 4, z: -124.7 }], outD = [{ x: cx + 4, z: -124.7 }, { x: cx + 4, z: -122.6, door }, { x: cx + 4, z: -118 }, { x: 104, z: -113 }];
+      const pts = [{ x: 104 + (i - 2.5) * 0.7, z: -112.5, wait: 0.5 + i * 1.3 }, ...inD];
+      if (left) pts.push({ x: seat.ex, z: -124.55 });
+      pts.push({ x: seat.ex, z: seat.ez, sit: seat, dur: 1e9, tag: 'រៀន 📖' });
+      if (left) pts.push({ x: seat.ex, z: -124.55 });
+      pts.push(...outD);
+      c.script(pts, () => { c.dispose(); const k = L.kids.indexOf(c); if (k >= 0) L.kids.splice(k, 1); });
+      L.kids.push(c);
+    });
+  }
+  function lessonStop(L) { L.over = true; L.on = false; L.kids.forEach(c => c.endSit()); }   // L.over stays set until every student has left
+  parkAnims.push(dt => {
+    for (const L of lessons) {
+      const teaching = !!L.sp.taken;
+      if (teaching && !L.on && !L.over) { lessonStart(L); if (L.sp.taken === 'player') toast('👩‍🏫 សិស្សកំពុងចូលថ្នាក់... បង្រៀន ២ នាទី'); }
+      if (!teaching && L.over && !L.kids.length) L.over = false;
+      if (L.on) {
+        const before = L.t; L.t += dt;
+        if (!teaching) lessonStop(L);                       // the teacher left early: the students go home
+        else if (L.t >= LESSON_SEC) {
+          lessonStop(L);
+          if (L.sp.taken === 'player') { save.money += LESSON_PAY; saveGame(); updateMoney(true); toast('🎓 បង្រៀនចប់ហើយ +' + fmt(LESSON_PAY) + ' 💰'); if (seat === L.sp) standUp(); }
+        } else if (L.sp.taken === 'player' && Math.floor(before / 30) !== Math.floor(L.t / 30)) toast('👩‍🏫 នៅសល់ ' + Math.round(LESSON_SEC - L.t) + ' វិនាទី');
+      }
+      if (L.over) L.kids.forEach(c => c.endSit());                  // anybody still walking in sits for a moment only, then leaves
+      L.kids.slice().forEach(c => c.update(dt));
+    }
+  });
 }
 
 /* ---- car & moto shop: buy a vehicle (Buy -> Car/Moto -> pick -> confirm) ---- */
@@ -3126,7 +3173,7 @@ function update(dt) {
   me.drive(dt, { x: P.x, y: P.y, z: P.z, vx, vz, seat: driving && dv.bike ? bikeSeat : riding && riding.v.bike ? rideSeatFor(riding.v) : seat, yaw: camera.rotation.y, swim: swimming, swimY: P.y + EYE - 0.4, eating: !!eating, hug: hug && { ang: hug.ang, e: Math.max(0, Math.min(1, hug.t / .6, (5 - hug.t) / .4)) } });
   const nc = nearVeh(), nr = nearRide(), ns = driving || riding || nc || nr || seat || nearSpot(), sb = $('sitBtn');
   sb.classList.toggle('show', !!ns); sb.classList.toggle('drv', !!driving);   // while driving the exit button moves up under the speed / fuel bar so it does not cover the vehicle
-  if (ns) sb.textContent = (riding ? '🚪 ចុះ' : driving ? (dv.bike ? '🚪 Get off' : '🚪 Exit car') : nr && !nc ? '🚗 ជិះជាមួយ' : nc ? (nc.bike ? '🏍 Ride' : '🚗 Drive') : seat ? '🧍 Stand up' : ns.type === 'sleep' ? '🛏 Sleep' : ns.type === 'gym' ? '🏋️ ហាត់' : '🪑 Sit') + (mobile ? '' : ' [F]');
+  if (ns) sb.textContent = (riding ? '🚪 ចុះ' : driving ? (dv.bike ? '🚪 Get off' : '🚪 Exit car') : nr && !nc ? '🚗 ជិះជាមួយ' : nc ? (nc.bike ? '🏍 Ride' : '🚗 Drive') : seat ? (seat.gk === 'teach' ? '🧍 បញ្ឈប់បង្រៀន' : '🧍 Stand up') : ns.type === 'sleep' ? '🛏 Sleep' : ns.gk === 'teach' ? '🎓 បើកបង្រៀន' : ns.type === 'gym' ? '🏋️ ហាត់' : '🪑 Sit') + (mobile ? '' : ' [F]');
   const fb = $('followBtn'), cf = canFollow(); fb.classList.toggle('show', cf); if (cf) fb.textContent = 'តាមខ្ញុំ' + (mobile ? '' : ' [G]');
   const hb = $('hugBtn'), ch = canHug(); hb.classList.toggle('show', ch); if (ch) hb.textContent = (AI_COMPANION ? 'ឱប' : ((mpHugState() || {}).label || 'ឱប')) + (mobile ? '' : ' [H]');
   const cbuy = canBuy() && !buyOpen; buyBtn.classList.toggle("show", cbuy); if (cbuy) buyBtn.textContent = '🛒 ទិញ' + (mobile ? '' : ' [B]');

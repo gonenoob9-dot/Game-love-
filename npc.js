@@ -460,6 +460,10 @@ export function createCharacter({ THREE, scene, doors, cols, player, FL, STEP, k
       body.position.y = (hipH - .05) / 2 * (Math.cos(al) + Math.cos(ga)) + .05 - hipH;
       bikeTilt = .8 * e; bikeAbd = .1 * e; head.rotation.x = -.35 * e; bikeGrip = true;
       armL.rotation.x = armR.rotation.x = -1.05 * e; armL.userData.el.rotation.x = armR.userData.el.rotation.x = -1.25 * e; armL.rotation.y = .4 * e; armR.rotation.y = -.4 * e;   // hands clasped at the chest, like the reference video
+    } else if (k === 'teach') {   // teacher at the blackboard: right hand writes, left hand holds the book, now and then looks back at the class
+      const sec = Date.now() / 1000, wv = Math.sin(sec * 2.3);
+      armIK(armR, .42 + .03 * Math.sin(sec * 1.1), 1.52 + .07 * wv); armL.rotation.x = -.5; armL.userData.el.rotation.x = -1.2; bikeGrip = true;
+      head.rotation.y = Math.max(0, Math.sin(sec * .45) - .35) * .9; body.rotation.x = .03;
     } else if (k === 'pull') {    // hanging from the bar, pulling up
       const u = (Math.sin(t * 1.6) + 1) / 2;
       armL.rotation.x = armR.rotation.x = -2.95; armL.userData.el.rotation.x = armR.userData.el.rotation.x = -1.7 * u; bikeGrip = true;
@@ -735,5 +739,5 @@ export function createCharacter({ THREE, scene, doors, cols, player, FL, STEP, k
   }
 
   setTag('Just arrived'); g.position.set(pos.x, pos.y, pos.z);
-  return { setCradle: v => { cradle = !!v; if (!cradle) { head.rotation.x = 0; armL.rotation.set(0, 0, armZ0[0]); armR.rotation.set(0, 0, armZ0[1]); armL.userData.el.rotation.x = armR.userData.el.rotation.x = 0; } }, update, drive, control, release, getPose, name, group: g, mode: () => state, isSeated: () => !!act && (state === 'enter' || state === 'seated'), talk, follow, resume, board, alight, hug, setCup, setTool, setPhone, goTo, boardDrive, play, walkTo: (x, z) => { wTo = { x, z }; }, walking: () => !!wTo, setFace: a => { faceO = a; }, setHold, setOutfit, goEat, dispose, work, setBusy: v => { barBusy = v; }, script: (pts, cb) => { script = pts; si = 0; sWait = 0; sDone = cb; state = 'script'; } };
+  return { setCradle: v => { cradle = !!v; if (!cradle) { head.rotation.x = 0; armL.rotation.set(0, 0, armZ0[0]); armR.rotation.set(0, 0, armZ0[1]); armL.userData.el.rotation.x = armR.userData.el.rotation.x = 0; } }, update, drive, control, release, getPose, name, group: g, mode: () => state, isSeated: () => !!act && (state === 'enter' || state === 'seated'), talk, follow, resume, board, alight, hug, setCup, setTool, setPhone, goTo, boardDrive, play, walkTo: (x, z) => { wTo = { x, z }; }, walking: () => !!wTo, setFace: a => { faceO = a; }, setHold, setOutfit, goEat, dispose, work, setBusy: v => { barBusy = v; }, endSit: () => { actDur = .1; if (state === 'seated') seatT = 0; }, script: (pts, cb) => { script = pts; si = 0; sWait = 0; sDone = cb; state = 'script'; } };
 }

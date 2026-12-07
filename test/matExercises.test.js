@@ -6,7 +6,7 @@ const fs = require('fs'), assert = require('assert');
   const game = fs.readFileSync(__dirname + '/../game.js', 'utf8'), npc = fs.readFileSync(__dirname + '/../npc.js', 'utf8');
   const i = game.indexOf('the three mats by the entrance are stations too');
   assert.ok(i > 0, 'mat stations exist');
-  const after = game.slice(i);
+  const j = game.indexOf('TEACHING (school)'), after = game.slice(i, j > i ? j : undefined);   // the teacher spots come after the mats
   assert.ok(!/gymSpot\(|sitSpot\(|bedSpot\(|spots\.push/.test(after.replace(/const sp = gymSpot\([^;]*;/, '')), 'nothing adds seats after the mats');
   for (const k of ['pushup', 'situp', 'squat']) assert.ok(npc.includes(`k === '${k}'`) && game.includes(`kind: '${k}'`), k + ' pose + station');
   assert.ok(/-139\.5[^]*-136[^]*-132\.5/.test(after.slice(0, 600)), 'red (squat) / blue (sit-up) / green (push-up) mat order');

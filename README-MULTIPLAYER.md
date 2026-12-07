@@ -105,3 +105,6 @@ Bare fists (no gloves). One shared combination loop on the wall clock (`boxAt` i
 
 ## Phase 4c — mat exercises (fitness club entrance)
 The three mats are stations: red = squat, blue = sit-up, green = push-up. Each is a seat-like spot `{ type:'gym', gk:'squat'|'situp'|'pushup' }` appended after every earlier spot (no seat index shifts), so the existing seat sync (anim `sit` + seat index) shows it to everyone. The repetition runs on the wall clock (`matRep` in npc.js), so all screens agree. All clients must refresh to the same version.
+
+## Phase 4d — teaching (primary school)
+Stand at the blackboard of a classroom and press "🎓 បើកបង្រៀន": 6 students walk in from the gate, sit, the lesson lasts 2 minutes, they leave and the teacher gets $20 (through the shared wallet, `save.money` is delta-synced). The teacher's place is a seat-like spot (`gk:'teach'`, appended after the mats), so everyone sees who teaches; each screen runs its own students while that spot is taken (no new network message). Pressing the Use button early stops the lesson without pay. All clients must refresh to the same version.
