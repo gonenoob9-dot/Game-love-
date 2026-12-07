@@ -5,8 +5,8 @@ const assert = require('assert');
 (async () => {
   let m; try { m = await import('../npc.js'); } catch (e) { console.log('boxing: npc.js needs the browser (' + String(e.message).slice(0, 60) + ') - skipped'); return; }
   const { boxAt, boxBagAngle } = m;
-  const P = 4.3; let punches = 0, prev = null;
-  for (let s = 0; s < P; s += 0.01) { const b = boxAt(s); assert.ok(b.e >= 0 && b.e <= 1, 'extension stays in 0..1'); if (b.k && prev !== b.k + b.tau.toFixed(1)) { /* inside a punch */ } if (b.k && b.tau < 0.011) punches++; prev = b.k; }
+  const P = 4.3; let punches = 0, lastTau = -1;
+  for (let s = 0; s < P; s += 0.01) { const b = boxAt(s); assert.ok(b.e >= 0 && b.e <= 1, 'extension stays in 0..1'); if (b.k && b.tau < lastTau) punches++; else if (b.k && lastTau < 0) punches++; lastTau = b.k ? b.tau : -1; }
   assert.strictEqual(punches, 9, 'nine punches per loop (J X, J J X, J X U X)');
   assert.deepStrictEqual([boxAt(0.15).k, boxAt(0.5).k, boxAt(3.3).k, boxAt(0.35).k], ['J', 'X', 'U', null], 'jab, cross, uppercut, guard between');
   assert.strictEqual(boxAt(0.15).e > 0.8, true, 'the arm is fully out in the middle of the punch');
